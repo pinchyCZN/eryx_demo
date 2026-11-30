@@ -77,6 +77,7 @@
     <ClCompile Include="..\eryx\core\glapi.cpp" />
     <ClCompile Include="..\eryx\core\gl1.cpp" />
     <ClCompile Include="..\eryx\core\glut.cpp" />
+    <ClCompile Include="..\eryx\core\profile.cpp" />
     <None Include="scenes.inc" />
   </ItemGroup>
 
