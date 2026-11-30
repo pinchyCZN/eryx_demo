@@ -1,0 +1,406 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Beyond the walls of Eryx - ASD 2007 (reconstruction)</title>
+<!--
+  OURS. The browser page of eryx: the other half of host_web.cpp.
+  tools/build_web.sh copies it to build/web/index.html beside eryx.js,
+  eryx.wasm and eryx.data.
+
+  o The render size and antialiasing are fixed when the demo starts,
+    so the size menu and the box reload the page with ?size=WxH or
+    ?size=screen and ?aa=0; host_web.cpp's main reads Module.eryxWidth,
+    eryxHeight and eryxAntialias. ?mute=1 starts it muted.
+  o A black box covers the picture while the data downloads, showing
+    the percent from emscripten's "(done/total)" status, then asks for
+    a click (Module.eryxWaiting). The click makes the AudioContext -
+    the browser lets it play because a click made it - and calls
+    web_begin; the demo's own loading screen shows while it loads, and
+    its clock starts once the music has.
+  o The Muted box and the volume slider call web_set_muted and
+    web_set_volume; every 500 ms they are set from web_muted and
+    web_volume, so M in the demo shows here.
+  o Fullscreen is the browser's: the button, F or Enter; Esc leaves it.
+  o When the demo ends (Module.eryxEnded) the page closes the audio
+    and the WebGL context, and the box offers to watch again.
+-->
+<style>
+  html, body { margin: 0; padding: 0; background: #111; color: #999;
+               font: 13px/1.6 "Courier New", monospace; }
+  #wrap { display: flex; flex-direction: column; align-items: center;
+          gap: 8px; padding: 12px 12px 0; }
+  canvas { background: #000; display: block; width: 100%; height: auto;
+           outline: none; }
+  #controls { display: flex; gap: 18px; align-items: center;
+              flex-wrap: wrap; justify-content: center; }
+  #controls select, #controls button {
+    font: inherit; background: #222; color: #ccc; border: 1px solid #444;
+    padding: 2px 8px; }
+  #controls button { cursor: pointer; }
+  #controls input[type=range] { width: 110px; vertical-align: middle; }
+  a { color: #6cf; text-decoration: none; }
+  a:hover { color: #9df; }
+  #stage { position: relative; max-width: 100%; }
+  #cover { position: absolute; left: 0; top: 0; right: 0; bottom: 0;
+           background: #000; display: flex; align-items: center;
+           justify-content: center; color: #888; font-size: 18px;
+           letter-spacing: 4px; text-align: center; }
+  #cover.ready { cursor: pointer; color: #fff; }
+  #stage:fullscreen { width: 100vw !important; height: 100vh;
+                      background: #000; }
+  #stage:fullscreen canvas { width: 100%; height: 100%;
+                             object-fit: contain; }
+  #stage:-webkit-full-screen { width: 100vw !important; height: 100vh;
+                               background: #000; }
+  #stage:-webkit-full-screen canvas { width: 100%; height: 100%;
+                                      object-fit: contain; }
+
+  #pane { width: 100%; max-width: 92ch; height: calc(100vh - 16px);
+          display: flex; flex-direction: column;
+          border-top: 1px solid #222; }
+  #tabs { display: flex; flex-wrap: wrap; gap: 4px; padding: 8px 0 0;
+          border-bottom: 1px solid #333; }
+  #tabs button { font: inherit; letter-spacing: 2px; cursor: pointer;
+                 background: #181818; color: #888; border: 1px solid #333;
+                 border-bottom: none; padding: 4px 12px; }
+  #tabs button.on { background: #222; color: #ddd; border-color: #555; }
+  #pages { flex: 1; overflow-y: auto; padding: 4px 6px 24px;
+           scrollbar-color: #444 #151515; }
+  #pages section { display: none; }
+  #pages section.on { display: block; }
+  #pages h2 { font-size: 13px; color: #ccc; letter-spacing: 2px;
+              font-weight: normal; margin: 16px 0 6px; }
+  #pages p { margin: 0 0 10px; }
+  #pages .lead { color: #bbb; }
+  #pages .note { color: #777; }
+  table.keys { border-collapse: collapse; margin: 0 0 6px; }
+  table.keys td { padding: 0 10px; vertical-align: top; }
+  table.keys td:first-child { color: #ccc; text-align: right;
+                              white-space: nowrap; }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <div id="stage">
+    <canvas id="canvas" width="1024" height="768" tabindex="-1"
+            oncontextmenu="event.preventDefault()"></canvas>
+    <div id="cover"><div id="status">DOWNLOADING...</div></div>
+  </div>
+  <div id="controls">
+    <label>size <select id="size">
+      <option value="1024x768">1024 x 768 (4:3, the original's)</option>
+      <option value="1280x800">1280 x 800 (16:10)</option>
+      <option value="1280x720">1280 x 720 (16:9)</option>
+      <option value="1920x1080">1920 x 1080 (16:9)</option>
+      <option value="screen">this screen</option>
+    </select></label>
+    <label><input type="checkbox" id="aa" checked> antialiased</label>
+    <label><input type="checkbox" id="muted"> muted</label>
+    <label>volume <input type="range" id="volume" min="0" max="10"
+                         step="1" value="10"></label>
+    <button id="full">fullscreen</button>
+  </div>
+
+  <div id="pane">
+    <div id="tabs">
+      <button data-tab="keys">KEYS</button>
+      <button data-tab="about">ABOUT</button>
+    </div>
+    <div id="pages">
+
+      <section id="tab-keys">
+        <h2>PLAYING</h2>
+        <table class="keys">
+          <tr><td>Space</td><td>pause and resume</td></tr>
+          <tr><td>.</td><td>step one frame; hold to keep stepping</td></tr>
+          <tr><td>G (hold)</td><td>fast forward, five times as fast; the music waits</td></tr>
+          <tr><td>] [</td><td>skip to the next / previous start point: 0:32, 1:14, 2:10</td></tr>
+          <tr><td>M</td><td>mute and unmute</td></tr>
+          <tr><td>F, Enter</td><td>fullscreen; Esc leaves it</td></tr>
+          <tr><td>Esc</td><td>end the demo</td></tr>
+        </table>
+        <h2>CAMERA</h2>
+        <table class="keys">
+          <tr><td>C, middle click</td><td>free camera on and off: it stays where you put it</td></tr>
+          <tr><td>1</td><td>follow: rides the demo's own camera, your moves added to it</td></tr>
+          <tr><td>2</td><td>chase: behind the scroll, looking down the track</td></tr>
+          <tr><td>3</td><td>front: ahead of the scroll, looking back at where the level is built</td></tr>
+          <tr><td>4</td><td>back to the demo's camera</td></tr>
+          <tr><td>drag</td><td>look around</td></tr>
+          <tr><td>W S A D</td><td>fly forward, back and sideways</td></tr>
+          <tr><td>Q E</td><td>down and up</td></tr>
+          <tr><td>arrows</td><td>fly slowly</td></tr>
+          <tr><td>Shift</td><td>fly faster</td></tr>
+          <tr><td>wheel</td><td>zoom; with Ctrl, the flying speed</td></tr>
+          <tr><td>Z</td><td>level the view</td></tr>
+          <tr><td>X</td><td>lens: perspective, or the demo's own flat view</td></tr>
+          <tr><td>right click</td><td>reset the view</td></tr>
+        </table>
+        <p class="note">The camera works paused too: pause with Space and
+          fly through the frame.</p>
+      </section>
+
+      <section id="tab-about">
+        <h2>BEYOND THE WALLS OF ERYX</h2>
+        <p class="lead">A Windows demo by Andromeda Software Development
+          (ASD), released at the Intel Demo Competition 2007, to the music
+          "Discordian Thoughts" by aMUSiC.
+          <a href="https://www.pouet.net/prod.php?which=31088">pouet.net</a>
+          The whole demo is one scrolling scene: a 400 by 50 pixel bitmap is
+          the level, its grey pixels raising a field of cubes and its
+          coloured ones placing the 25 kinds of object, under a camera that
+          scrolls the length of it in a little over three minutes.</p>
+
+        <p>This is not an emulator and not a video. Every part is a
+          transcription of the original program's code into C++, run on
+          WebGL 2: it reads the release's own meshes, textures and music,
+          and where the demo hard-codes a number, so does this. On the
+          desktop its frames are checked against the original's, pixel for
+          pixel, at the same moment of the demo.</p>
+
+        <h2>HOW IT DRAWS</h2>
+        <p>Graphically it is simple: flat-shaded and wireframe geometry,
+          drawn with the OpenGL of 2007 - one vertex at a time, every frame,
+          in immediate mode. Browsers have no immediate mode, so a small
+          layer of ours keeps the original's calls and turns them into
+          modern draws. That layer was slow at first: every cube and every
+          mesh, the same vertices each frame, were sent to the graphics
+          card again, some 14 MB a frame. Now each unchanging shape is
+          sent once and drawn from the card by its position - the
+          thousands of cubes as a handful of draws - and the wireframe
+          pass culls its hidden faces on the card as well. On the desktop
+          that took a frame from 19 to under 9 milliseconds, with not one
+          pixel changed. The moving parts - the tubes, the dome, the fish,
+          the pieces assembling as the camera arrives - are still worked
+          out on the processor every frame, as the original does.</p>
+
+        <h2>THE NUMBERS</h2>
+        <p>The 3D numbers on the dimension markers were made by Windows
+          itself from Courier New, a font the demo never shipped. This uses
+          Liberation Mono Bold, a free font made to have Courier New's
+          measurements, built into the same 3D shapes; every number takes
+          exactly the space it did, so only the letters' shapes differ.</p>
+
+        <p class="note">The differences are ours: the click to begin, the
+          camera, pausing and stepping, the font, and lines drawn one pixel
+          wide where the original drew them one and a half - browsers draw
+          no other width.</p>
+      </section>
+
+    </div>
+  </div>
+</div>
+<script>
+  (function () {
+    var stage = document.getElementById('stage');
+    var canvas = document.getElementById('canvas');
+    var cover = document.getElementById('cover');
+    var status = document.getElementById('status');
+    var menu = document.getElementById('size');
+    var aa = document.getElementById('aa');
+    var muted = document.getElementById('muted');
+    var volume = document.getElementById('volume');
+    var full = document.getElementById('full');
+    var controls = document.getElementById('controls');
+    var tabs = document.querySelectorAll('#tabs button');
+    var q = location.search;
+    var m = /[?&]size=([0-9]+x[0-9]+|screen)/.exec(q);
+    var choice = m ? m[1] : '1024x768';
+    var w = 1024, h = 768, d, i, waiting = false, begun = false, running = false,
+        ended = false, mod, pollId;
+
+    if (choice === 'screen') {
+      w = Math.round(screen.width * (window.devicePixelRatio || 1));
+      h = Math.round(screen.height * (window.devicePixelRatio || 1));
+      menu.options[4].textContent = 'this screen (' + w + ' x ' + h + ')';
+    } else {
+      d = choice.split('x');
+      w = parseInt(d[0], 10);
+      h = parseInt(d[1], 10);
+    }
+    if (!(w >= 320 && h >= 200 && w <= 4096 && h <= 4096)) {
+      w = 1024;
+      h = 768;
+      choice = '1024x768';
+    }
+    for (i = 0; i < menu.options.length && menu.options[i].value !== choice; i++) {
+    }
+    if (i === menu.options.length) {
+      menu.add(new Option(w + ' x ' + h, choice), 0);
+    }
+    menu.value = choice;
+    aa.checked = !/[?&]aa=0/.test(q);
+    muted.checked = /[?&]mute=1/.test(q);
+    canvas.width = w;
+    canvas.height = h;
+
+    /* The page's address with one setting changed, the others kept. */
+    function reload(key, value) {
+      var p = new URLSearchParams(location.search);
+
+      p.set(key, value);
+      location.search = '?' + p.toString();
+    }
+    /* The demo box as large as the window allows with the controls and the tab row under it. */
+    function fit() {
+      var room = window.innerHeight - controls.offsetHeight - 70;
+      var bw = Math.min(window.innerWidth - 24, Math.max(room, 150) * w / h);
+      stage.style.width = Math.floor(bw) + 'px';
+    }
+    /* One tab shown, its button lit; the choice kept for the next visit where the browser allows. */
+    function show(name) {
+      for (i = 0; i < tabs.length; i++) {
+        tabs[i].className = tabs[i].getAttribute('data-tab') === name ? 'on' : '';
+        document.getElementById('tab-' + tabs[i].getAttribute('data-tab')).className =
+          tabs[i].getAttribute('data-tab') === name ? 'on' : '';
+      }
+      document.getElementById('pages').scrollTop = 0;
+      try {
+        localStorage.setItem('eryxTab', name);
+      } catch (e) {
+      }
+    }
+    function isFull() {
+      return document.fullscreenElement || document.webkitFullscreenElement;
+    }
+    function toggle() {
+      if (isFull()) {
+        (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+      } else {
+        (stage.requestFullscreen || stage.webkitRequestFullscreen).call(stage);
+      }
+    }
+    /* The page's box and slider into the demo. */
+    function push() {
+      if (waiting) {
+        mod._web_set_muted(muted.checked ? 1 : 0);
+        mod._web_set_volume(parseInt(volume.value, 10));
+      }
+    }
+    /* The demo's mute onto the page, as M changes it. */
+    function poll() {
+      if (document.activeElement !== volume) {
+        volume.value = mod._web_volume();
+      }
+      muted.checked = mod._web_muted() !== 0;
+    }
+    function begin() {
+      var AC = window.AudioContext || window.webkitAudioContext;
+
+      if (ended) {
+        location.reload();
+        return;
+      }
+      if (!waiting || begun) {
+        return;
+      }
+      begun = true;
+      if (AC) {
+        mod.eryxAudio = new AC();
+        mod.eryxAudio.resume();
+      }
+      cover.style.display = 'none';
+      mod._web_begin();
+      canvas.focus();
+    }
+
+    for (i = 0; i < tabs.length; i++) {
+      tabs[i].addEventListener('click', function () {
+        show(this.getAttribute('data-tab'));
+        this.blur();
+      });
+    }
+    try {
+      show(localStorage.getItem('eryxTab') || 'keys');
+    } catch (e) {
+      show('keys');
+    }
+    if (!document.querySelector('#tabs button.on')) {
+      show('keys');
+    }
+    menu.addEventListener('change', function () {
+      reload('size', menu.value);
+    });
+    aa.addEventListener('change', function () {
+      reload('aa', aa.checked ? '1' : '0');
+    });
+    muted.addEventListener('change', function () {
+      push();
+      muted.blur();
+    });
+    volume.addEventListener('input', push);
+    volume.addEventListener('change', function () {
+      volume.blur();
+    });
+    full.addEventListener('click', function () {
+      toggle();
+      full.blur();
+    });
+    cover.addEventListener('click', begin);
+    window.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' ||
+          ((e.key === 'f' || e.key === 'F') && !e.ctrlKey && !e.altKey && !e.metaKey)) {
+        toggle();
+      }
+    });
+    window.addEventListener('resize', fit);
+    fit();
+
+    mod = window.Module = {
+      eryxWidth: w,
+      eryxHeight: h,
+      eryxAntialias: aa.checked ? 1 : 0,
+      eryxMuted: muted.checked ? 1 : 0,
+      eryxWaiting: function () {
+        waiting = true;
+        push();
+        pollId = setInterval(poll, 500);
+        cover.className = 'ready';
+        status.textContent = 'CLICK TO BEGIN';
+      },
+      eryxRunning: function () {
+        running = true;
+        mod.eryxState = 'running';
+      },
+      eryxEnded: function () {
+        var gl = canvas.getContext('webgl2');
+        var lose = gl && gl.getExtension('WEBGL_lose_context');
+
+        ended = true;
+        mod.eryxState = 'ended';
+        clearInterval(pollId);
+        if (mod.eryxAudio) {
+          mod.eryxAudio.close();
+        }
+        if (lose) {
+          lose.loseContext();
+        }
+        status.textContent = 'THE END - CLICK TO WATCH AGAIN';
+        cover.className = 'ready';
+        cover.style.display = '';
+      },
+      canvas: canvas,
+      print: function (t) { console.log(t); },
+      printErr: function (t) { console.error(t); },
+      /* The download as a percent, until the demo asks for the click. */
+      setStatus: function (t) {
+        var n = /\((\d+)\/(\d+)\)/.exec(t || '');
+
+        if (waiting) {
+          return;
+        }
+        if (/download/i.test(t || '') && n && parseInt(n[2], 10) > 0) {
+          status.textContent = 'DOWNLOADING ' +
+            Math.floor(100 * parseInt(n[1], 10) / parseInt(n[2], 10)) + '%';
+        } else if (!/download/i.test(t || '') || /complete/i.test(t)) {
+          status.textContent = 'DOWNLOADED';
+        }
+      }
+    };
+  })();
+</script>
+<script async src="eryx.js"></script>
+</body>
+</html>

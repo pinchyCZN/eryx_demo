@@ -1,0 +1,26 @@
+/*
+ * ORIGIN resource 0x65, the setup dialog (docs/subsystems/framework.txt
+ * 2): its styles, font and controls as the exe holds them, in their
+ * order. OURS: the Antialiased box (0x3f6) on a second row of the
+ * options group, which moves the group's foot, the buttons and the
+ * frame down 14 units.
+ */
+LANGUAGE 0x09, 0x01
+
+0x65 DIALOGEX 300, 300, 167, 130
+STYLE 0x80c818c6
+EXSTYLE 0x00000090
+CAPTION "      = Beyond the walls of Eryx.  ASD 2007 ="
+FONT 10, "Arial", 400, 0, 0x0
+BEGIN
+	CONTROL "Run ... ", 0x0001, "Button", 0x50018001, 18, 88, 97, 21
+	CONTROL "Quit", 0x0002, "Button", 0x50018000, 122, 88, 24, 21
+	CONTROL "", -1, "Button", 0x50000007, 2, 3, 163, 123
+	CONTROL "Music", 0x03f3, "Button", 0x50019003, 17, 50, 62, 15
+	CONTROL "Windowed", 0x03f4, "Button", 0x50019003, 86, 50, 63, 15
+	CONTROL "Antialiased", 0x03f6, "Button", 0x50019003, 17, 64, 62, 15
+	CONTROL "", 0x03f5, "ComboBox", 0x50210003, 14, 25, 134, 108
+	CONTROL "Resolution", -1, "Button", 0x50000007, 10, 16, 144, 28
+	CONTROL "", -1, "Button", 0x50000007, 10, 42, 144, 40
+	CONTROL "", -1, "Button", 0x50000007, 10, 80, 144, 34
+END

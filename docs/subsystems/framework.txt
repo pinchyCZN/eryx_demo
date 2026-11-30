@@ -1,0 +1,401 @@
+PCDEMOS ERYX                                               Analysis Note
+
+
+                    THE FRAMEWORK - WINDOW, LOOP, CLOCK
+
+
+Abstract
+
+   Everything between the CRT entry and the demo's own drawing: the
+   setup dialog, the window and pixel format, the frame loop, the
+   clock, the music, the ending, and the thin wrappers over Cg. It is
+   NeHe's OpenGL framework with NeHe's ARB multisample code added
+   [inferred, the strings "OpenGL", "Can't Set The PixelFormat." and
+   the code shape]. The demo itself is one object, g_demo, whose
+   method Demo_Render draws every frame.
+
+Table of Contents
+
+   1. Start-up order
+   2. The setup dialog
+   3. The window and the pixel format
+   4. The frame loop
+   5. The clock
+   6. The music
+   7. The ending
+   8. Configuration globals
+   9. The demo object
+   10. Cg
+   11. Open questions
+
+1.  Start-up order
+
+    entry (0x00435580)                CRT start-up
+      WinMain (0x0040a350)
+        Setup_EnumDisplayModes        the dialog's resolution list
+        DialogBoxParamA 0x65          Setup_DialogProc, if g_showSetupDialog
+        GL_CreateWindow (0x00409d90)
+          GL_InitMultisample          (0x004010a0)
+          GL_ResizeScene
+          GL_Init (0x00409d20)
+            Demo_Init (0x00409990)
+              Demo_Construct          g_demo = new 0x15878 bytes
+              g_demo slot 3           Demo_Load (0x00415960)
+              FMOD init, Ogg load, play
+          Font_BuildOutlines
+        PeekMessage loop              Demo_DrawFrame, SwapBuffers
+
+   All [verified, decompile].
+
+2.  The setup dialog
+
+   Dialog resource 0x65, titled "= Beyond the walls of Eryx. ASD 2007
+   =" [verified, resource]:
+
+   +--------+------------+----------------------------------------+
+   | Id     | Control    | Effect                                 |
+   +========+============+========================================+
+   | 0x0001 | Run ...    | reads the controls, closes the dialog  |
+   +--------+------------+----------------------------------------+
+   | 0x0002 | Quit       | exit(0)                                |
+   +--------+------------+----------------------------------------+
+   | 0x03f3 | Music      | g_musicOn; ticked at start             |
+   +--------+------------+----------------------------------------+
+   | 0x03f4 | Windowed   | g_fullscreen = !checked; unticked      |
+   +--------+------------+----------------------------------------+
+   | 0x03f5 | combo      | g_screenWidth, g_screenHeight;         |
+   |        |            | 1024 x 768 selected if listed          |
+   +--------+------------+----------------------------------------+
+
+   There is no anti-aliasing control [verified, resource and
+   Setup_DialogProc]; the choice is which exe is run (overview.txt 3).
+   Setup_DialogProc also reads radio buttons 0x3ea - 0x3ec, which the
+   dialog does not contain, and discards the results [verified].
+
+   The list holds each distinct display mode of 24 bits or more whose
+   height is at most its width and whose sides are within 1.8 of each
+   other (0x00444830), labelled 16:10 within 0.01 of 1.6, 16:9 within
+   0.01 of 16 / 9, and 4:3 otherwise [verified, Setup_EnumDisplayModes
+   and Setup_DialogProc]. The list is g_displayModes (0x0045a3b0), a
+   std::vector of {width, height} at +4, Setup_EnumDisplayModes' this;
+   g_setupFillModes (0x004530e0) has it filled only the first time the
+   dialog opens, and the selection Run stores at g_setupModeIndex
+   (0x0045a32c) is never read [verified, xrefs]. Run with nothing
+   selected would read before the list.
+
+   Fullscreen is ChangeDisplaySettingsA(CDS_FULLSCREEN) at the mode's
+   size and 32 bits, a WS_POPUP window at (0, 0) and the cursor hidden;
+   if the mode is refused, "ASD GL ;-)" offers windowed instead.
+   Windowed is WS_SYSMENU at (50, 50). GL_KillWindow restores the mode
+   [verified, GL_CreateWindow and GL_KillWindow].
+
+3.  The window and the pixel format
+
+   GL_CreateWindow creates a window and a context from a plain
+   PIXELFORMATDESCRIPTOR (32-bit colour, 16-bit depth, one alpha bit),
+   makes it current, and calls GL_InitMultisample [verified].
+
+   GL_InitMultisample asks GL_IsExtensionSupported for
+   "WGL_ARB_multisample", then calls wglChoosePixelFormatARB with the
+   list in overview.txt 3 - 4 samples, then 2 - and stores the result in
+   g_msaaSupported and g_msaaPixelFormat [verified, disassembly].
+
+   GL_CreateWindow then creates a SECOND window and calls SetPixelFormat
+   with g_msaaPixelFormat, unconditionally [verified]. The first window
+   and context are not destroyed. g_msaaPixelFormat is zero at load
+   [verified, .data], so on a driver without WGL_ARB_multisample both
+   builds fail with "Can't Set The PixelFormat." [inferred]. The
+   older-machines build only helps a driver that has the extension but
+   no multisampled format.
+
+   After ShowWindow, GL_CreateWindow calls GL_ResizeScene with the
+   REQUESTED size, not the client's [verified, 0x0040a2dc]. Windowed,
+   the client is smaller (1018 x 739 for 1024 x 768 [observed]), so the
+   viewport is larger than the window and every frame shows the
+   viewport's bottom-left corner: 6 pixels are lost on the right and 29
+   at the top [observed, subsystems/port.txt 5].
+
+4.  The frame loop
+
+   WinMain's loop is NeHe's: when no message is waiting it calls
+   Demo_DrawFrame if g_active, and SwapBuffers. Esc (g_keys[0x1b]) or a
+   FALSE return does not quit: it sets g_ending and records
+   g_endingStartTime, which starts the fade in section 7 [verified].
+
+   Demo_DrawFrame (0x00402ec0), per frame, and what each step feeds
+   [verified, decompile and the readers of every global]:
+
+   +------------------------------------+---------------------------+
+   | Step                               | Read by                   |
+   +====================================+===========================+
+   | g_frameDt = Timer_Seconds delta,   | Demo_Render; g_demoTime   |
+   | floored at 0.0                     |                           |
+   +------------------------------------+---------------------------+
+   | g_demoTime += g_frameDt            | the ending; Demo_Render's |
+   |                                    | callees                   |
+   +------------------------------------+---------------------------+
+   | glClear(GL_COLOR_BUFFER_BIT),      | the frame                 |
+   | glBlendFunc(GL_ONE, GL_ONE),       |                           |
+   | glEnable(GL_MULTISAMPLE), then     |                           |
+   | g_demo slot 1 (Demo_Render) with   |                           |
+   | (&g_frameDt, &g_pbuffer, &g_ctx,   |                           |
+   | &g_input)                          |                           |
+   +------------------------------------+---------------------------+
+   | g_input: the mouse, scaled; the    | nothing - Demo_Render     |
+   | wheel (g_wheel); the arrow keys,   | copies three doubles into |
+   | which WndProc adds into            | demo+0x14990 and the      |
+   | g_inputArrowX / Y (the Y one       | pointer into              |
+   | decays at 1.45 a second here)      | ctx.maybe_mouse, neither  |
+   |                                    | read                      |
+   +------------------------------------+---------------------------+
+   | g_frameDt *= g_inputWheel * 0 + 1  | a no-op                   |
+   +------------------------------------+---------------------------+
+   | the FMOD position (g_musicSeconds),| nothing                   |
+   | levels (g_musicLevel) and a        |                           |
+   | 64 x 32-byte copy of g_spectrumBuf |                           |
+   | into g_spectrumCopy                |                           |
+   +------------------------------------+---------------------------+
+   | the scene schedule (section 9),    | nothing                   |
+   | the FPS log, frame counters,       |                           |
+   | g_frameDtSum, g_demoTimeCopy       |                           |
+   +------------------------------------+---------------------------+
+   | with the wheel past 0.05 and       | the music position - a    |
+   | maybe_g_devMusicSync (1 in the     | developer scrub           |
+   | release), seek the music to        |                           |
+   | g_seekTime                         |                           |
+   +------------------------------------+---------------------------+
+   | g_startPoint (-4: never)           | -                         |
+   +------------------------------------+---------------------------+
+   | the end of the demo and the Esc    | section 7                 |
+   | fade                               |                           |
+   +------------------------------------+---------------------------+
+
+   NOTHING REACTS TO THE MUSIC. The FFT unit is made active but no
+   spectrum is ever fetched - FSOUND_DSP_GetSpectrum is not imported -
+   and g_spectrumBuf is a 0x800-byte block Demo_Init allocates and
+   nothing fills [verified]. maybe_g_partSelect -1 (the release,
+   section 8) takes the one-object path; any other value calls slot 1
+   of five objects at 0x0045a178 - 0x0045a188 that nothing creates.
+
+5.  The clock
+
+   Timer_Seconds (0x004014b0) accumulates QueryPerformanceCounter
+   deltas into a double, in seconds; Timer_Reset zeroes it [verified].
+   g_demoTime is the sum of the frame deltas: the demo runs on wall
+   time, not on the music position [verified, Demo_DrawFrame].
+
+   Demo_Render keeps the demo's own clock C at g_demo+0x28. Demo_Load
+   starts it at -5.0 (the double at 0x00445108) [verified]. Each frame
+   it adds
+
+    dt * 1.8 * (1 + 0.16 * clamp01((T - 160) * 0.2))
+
+   where T is a second accumulator at 0x0068c628 that adds the raw dt
+   [verified; observed with the shim's fixed step: C = 13.0 at
+   g_demoTime 10 and 130.0 at 75, so C = 1.8 t - 5 before 160 s].
+   Everything Demo_Render and the scene code times reads
+   that clock multiplied by 0.5555555555555556 (1 / 1.8), so from 160 s
+   on the scene time runs 16 percent faster than the wall clock.
+
+6.  The music
+
+   FSOUND_Init(44100, 32, 2); FSOUND_Sample_Load of
+   "music//aMUSIC - Discordian Thoughts.ogg" with mode 0x130;
+   FSOUND_Sample_SetMode(sample, 1); the FFT unit made active;
+   FSOUND_PlaySound and FSOUND_SetCurrentPosition(0) [verified]. The
+   file is 188.0 s at 44,100 Hz [verified, the Ogg header and last
+   granule position].
+
+   A failed FSOUND_Init shows a message box titled "Project effect 3.
+   Demofeast !  " [verified] - a title left over from an earlier
+   production on the same framework [inferred].
+
+7.  The ending
+
+   The demo ends at g_demoTime > 184.5 s (0x00444608): FSOUND_Close,
+   GL_KillWindow, exit(0) [verified]. A volume ramp computed from
+   466.9 s (0x00444600) sits in the same block; with the 184.5 s exit it
+   never leaves full volume [inferred].
+
+   The Esc ending would fade over (g_demoTime - g_endingStartTime) *
+   g_endFadeRate (0.8): music volume down, and a black overlay drawn
+   with glBlendFunc(GL_ZERO, GL_ONE_MINUS_SRC_COLOR) as a full-screen
+   maybe_Gfx_DrawSpriteQuad; at 0.999 it quits [verified]. But
+   maybe_g_devMusicSync is 1 in the release, and it forces the fade
+   level to 1.0: the first ending frame mutes the music, draws the
+   overlay fully black, and quits [verified, .data and the code]. Esc
+   ends the demo at once.
+
+   Before it quits, that branch calls Clip_SetText (0x00402590) with
+   the string at 0x00453100, where WndProc's middle-click appends the
+   debug camera ("Cam :" ... "Pnt :") [verified]. It is not behind a
+   flag: an Esc ending REPLACES THE USER'S CLIPBOARD - with an empty
+   string unless the window was middle-clicked [inferred]. The ending at
+   184.5 s does not reach it. Clip_SetText also GlobalFrees the memory
+   SetClipboardData took ownership of. The port leaves both out and
+   says so.
+
+8.  Configuration globals
+
+   Initialised data the code reads as settings [verified, .data]:
+
+   +------------+----------------------+-------+-----------------------+
+   | Address    | Name                 | Value | Meaning               |
+   +============+======================+=======+=======================+
+   | 0x004530d8 | g_screenWidth        | 1024  | until the dialog sets |
+   | 0x004530dc | g_screenHeight       | 768   | them                  |
+   +------------+----------------------+-------+-----------------------+
+   | 0x004530e8 | g_endFadeRate        | 0.8   | Esc fade, per second  |
+   +------------+----------------------+-------+-----------------------+
+   | 0x004530f0 | g_musicOn            | 1     | dialog's Music box    |
+   +------------+----------------------+-------+-----------------------+
+   | 0x004530f4 | maybe_g_partSelect   | -1    | -1: one demo object   |
+   +------------+----------------------+-------+-----------------------+
+   | 0x004530f8 | g_startPoint         | -4    | none (see below)      |
+   +------------+----------------------+-------+-----------------------+
+   | 0x004530fc | g_showSetupDialog    | 1     |                       |
+   +------------+----------------------+-------+-----------------------+
+   | 0x004530fe | g_active             | 1     | WM_ACTIVATE keeps it  |
+   +------------+----------------------+-------+-----------------------+
+
+   g_startPoint 1 - 5 would set g_demoTime on the first frame to 32.2,
+   74.1, 130.0, 209.0 or 296.88 s and seek the music to match
+   [verified]. The last two lie past the 184.5 s end.
+
+9.  The demo object
+
+   Demo_Construct (0x004094e0) builds it, with vtable g_vtbl_Demo at
+   0x00444858 [verified]:
+
+   +------+------------+---------------------------+
+   | Slot | Address    | Name                      |
+   +======+============+===========================+
+   | 0    | 0x00411a80 | Demo_EmptySlot0: RET 4    |
+   +------+------------+---------------------------+
+   | 1    | 0x00419740 | Demo_Render               |
+   +------+------------+---------------------------+
+   | 2    | 0x0040a460 | Nop: RET; also slot 4     |
+   +------+------------+---------------------------+
+   | 3    | 0x00415960 | Demo_Load                 |
+   +------+------------+---------------------------+
+   | 4    | 0x0040a460 | as slot 2                 |
+   +------+------------+---------------------------+
+
+   No RTTI descriptor exists for it [inferred, string scan], so the name
+   is ours.
+
+   Demo_Construct sets up 30 splines at +0x40, arrays of {1, 0, 0, 0}
+   Vec4s, nine strings, three more splines and the +0x14990 sub-object
+   - and a frame reads none of it. With `this` typed Eryx_Demo * on
+   every function Demo_Render reaches, those functions read only
+   members Demo_Load or Demo_Render itself writes: the clock, the maps,
+   the heights, the meshes, the random table, the texture base, and
+   ctx, the &g_ctx Demo_Render stores at +0x156d4 each frame. +0x4,
+   +0x30 and +0x38 are written and never read [verified, the
+   decompiles]. The port has no Demo_Construct.
+
+   Both Load and Render take g_ctx (0x0045af08), the shared context
+   that holds the font, light, camera, material, Cg state and texture
+   names - structs/ctx.txt. About 6 KB of its 2.2 MB does work in the
+   release (structs/ctx.txt 4).
+
+   The demo object carries more that is built and never used [verified,
+   operand scans and xrefs]:
+
+   +---------------+-------------------------------+--------------------+
+   | At            | Built by                      | Used               |
+   +===============+===============================+====================+
+   | demo+0x9f0    | maybe_Ripple_Construct (0.13, | never              |
+   |               | 128, 128): two double grids,  |                    |
+   |               | two RGB buffers               |                    |
+   +---------------+-------------------------------+--------------------+
+   | demo+0xa60    | maybe_Grid_Construct (100,    | maybe_Grid_SetCell |
+   |               | 25): an RGB buffer, seven     | writes zeros each  |
+   |               | (w+2) x (h+2) double arrays   | frame; never read  |
+   +---------------+-------------------------------+--------------------+
+   | demo+0x14990  | maybe_Demo_Sub14990_Construct | only +0x0 and +0x8 |
+   |               | (about 0xaa8 bytes)           | (Demo_Render's     |
+   |               |                               | mouse copy)        |
+   +---------------+-------------------------------+--------------------+
+
+   Demo_Init also builds two engine pieces the release ignores:
+
+   o A pbuffer, Pbuffer_Create (0x00430ff0), into the record at
+     0x0045a1a4: 1024 x 1024, 32-bit colour, 24 depth, 8 stencil, 4
+     samples, its context sharing the window's lists. No wglMakeCurrent
+     ever selects it - the only callers are GL_CreateWindow,
+     GL_KillWindow and Ctx_BeginFrame, which selects the window's DC
+     and context from the same record [verified]. ITS STATE RESET IS
+     LIVE: with no context switch, the glDisable calls that follow the
+     creation land on the window's context and turn off GL_DEPTH_TEST,
+     which GL_Init turned on, and GL_DITHER. So the starfield, drawn
+     before Demo_DrawScene enables depth testing, writes no depth, and
+     the cubes behind its plane stay visible [verified, the decompile;
+     observed, subsystems/port.txt 5]. If the driver
+     cannot make it, the demo exits silently (_exit(0)) - a modern
+     driver without WGL_ARB_pbuffer would not run the release at all
+     [inferred].
+   o A scene schedule, maybe_Timeline_Construct (0x00431c10, object
+     0x004583b8): 31 entries {start, end, id}. Demo_DrawFrame asks it
+     every frame for the section at g_demoTime and the active parts
+     (maybe_Timeline_SectionAt, maybe_Timeline_ActiveLayers) and stores
+     the answers at 0x0045a3a0 - 0x0045a4ac, where nothing reads them
+     [verified, xrefs]. The release's one demo object times itself.
+10. Cg
+
+   Cg_CreateContext stores the profiles arbvp1 (0x1806) and arbfp1
+   (7000); Cg_LoadVertexProgram and Cg_LoadFragmentProgram call
+   cgCreateProgramFromFile with CG_SOURCE (0x1010) [verified]. Demo_Load
+   loads four programs [verified, strings 0x00445110 - 0x00445184]:
+
+    cgeffects/vertex_projection_anisotropic.cpp
+    cgeffects/fragment_projection_anisotropic.cpp   ModelViewProj,
+                                                    ModelViewLightProj,
+                                                    ModelViewObject
+    cgeffects/fragment_Blur256.cpp
+    cgeffects/fragment_Blur_circular.cpp
+
+   The release has no cgeffects/ folder [verified]. cgCreateProgramFromFile
+   returns NULL for a missing file and no caller checks the result or
+   installs a Cg error callback [verified], so in the release the four
+   programs do not exist [inferred].
+
+   NO FRAME USES CG, with or without the files. The programs are
+   compiled, loaded and their profiles enabled only inside the two load
+   helpers, maybe_ProjTex_Setup and maybe_Cg_SetupFragmentEffect, which
+   disable both profiles before returning; the exe imports no
+   cgGLBindProgram and no cgGLSetParameter [verified, imports and
+   callers]. The only Cg call a frame makes is Cg_DisableProfiles, twice
+   (Demo_DrawScene and Demo_Render), on profiles already off [observed:
+   under the shim, 0 - 184 s, 11,040 frames, every Cg wrapper hooked -
+   22,080 hits, all Cg_DisableProfiles].
+
+   The textures that would have fed them are made and never sampled
+   [verified, every read of the slots]:
+
+   +-----------+-----------------------------------------------------+
+   | Slot      | Made by                                             |
+   +===========+=====================================================+
+   | base + 0  | Tex_CreateTarget 1024 x 1024, then replaced by      |
+   |           | maybe_ProjTex_Setup's depth copy - the exe's only   |
+   |           | glCopyTexImage2D, at load                           |
+   +-----------+-----------------------------------------------------+
+   | base + 1  | Tex_CreateTarget 128 x 128                          |
+   | - 3       |                                                     |
+   +-----------+-----------------------------------------------------+
+   | base + 21 | the blur programs' slots; no texture made           |
+   | base + 23 |                                                     |
+   +-----------+-----------------------------------------------------+
+
+   base is demo+0xe64. Every draw binds base + 10, 11 or 12 - the JPEG
+   and BMP textures. Nothing renders to a texture in any frame.
+
+   Demo_Init still requires "fragment_program" in GL_EXTENSIONS and
+   exits with a message naming GeForce FX and Radeon 9500 cards if it is
+   missing [verified].
+
+11. Open questions
+
+   o Do the scenes that bind a Cg program draw at all in the release,
+     and does what they draw depend on the driver? Run it.
+   o What reads the music position at 0x00458390?

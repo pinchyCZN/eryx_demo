@@ -1,0 +1,254 @@
+PCDEMOS ERYX                                               Analysis Note
+
+
+                       ERYX_CTX - THE SHARED CONTEXT
+
+
+Abstract
+
+   Size: 0x2316e0 [inferred] - from its last member, a std::ofstream
+   at +0x23164c, and the CRT static that follows at 0x0068c5e8.
+   Ghidra type applied: yes, Eryx_Ctx at 0x0045af08 (g_ctx), and to the
+   ctx parameter of Demo_Render, Demo_DrawScene, Demo_Load,
+   Ctx_BeginFrame, Ctx_BindTexture, Font_TextWidth, Font_Print
+   and maybe_ProjTex_Setup.
+
+   One global object, 2.2 MB, built by a static constructor before
+   WinMain, that holds the rendering state every draw shares: the
+   window's DC, the outline font, the light, the camera, the material,
+   the Cg context and programs, 300,000 texture names, two developer
+   log streams and two large record arrays. The demo object keeps a
+   pointer to it at +0x156d4. tools/ghidra/eryx_types_ctx.java owns the
+   type.
+
+Table of Contents
+
+   1. Construction
+   2. The layout
+   3. The GPU check
+   4. What is used, and what is not
+   5. Open questions
+
+1.  Construction
+
+   The CRT's static initialiser at 0x00443b80 calls the constructor
+   0x004085e0 on 0x0045af08 and registers 0x00443c80, which calls the
+   destructor 0x00408bc0 [verified]. The constructor sets the defaults
+   in section 2, constructs the members (a transform, a spline, two
+   ofstreams, 10,000 0x48-byte records and 1,000 300-byte records) and
+   calls Cg_CreateContext. Demo_Init then calls Ctx_DetectGpu (section
+   3) and sets onProgress to Load_PresentFrame (0x00402470) [verified].
+
+   onProgress is a loading-progress hook: Ctx_Progress (0x0040a550)
+   calls it with a double from Tex_LoadJpeg, maybe_Tex_LoadJpegAlpha
+   and maybe_Mesh_Load3ds. In the release it is Load_PresentFrame,
+   which calls SwapBuffers(g_hDC) and ignores the value [verified]: a
+   loading screen with nothing drawn on it, which presents whatever the
+   back buffer holds each time a texture loads [inferred].
+
+   No RTTI descriptor names it [inferred, string scan], so the name is
+   ours.
+
+2.  The layout
+
+   Defaults are the constructor's. "use" names the code that reads or
+   writes the field.
+
+   +-----------+-------------------+------------+--------------------------------------+
+   | Offset    | Field             | Confidence | Notes                                |
+   +===========+===================+============+======================================+
+   | +0x0      | onProgress        | verified   | 0, then 0x00402470; maybe_Mesh_      |
+   |           |                   |            | Load3ds calls it with a double       |
+   +-----------+-------------------+------------+--------------------------------------+
+   | +0x4      | isATI             | verified   | GL_VENDOR holds "ATI"                |
+   +-----------+-------------------+------------+--------------------------------------+
+   | +0x8      | gpuFactor         | verified   | double, 1.0, or 1.2 - 2.95 by card   |
+   |           |                   |            | (section 3)                          |
+   +-----------+-------------------+------------+--------------------------------------+
+   | +0x10     | maybe_gpuQuirk    | verified   | 0x1450 on a GeForce FX 5200 or 6200  |
+   |           |                   |            | (section 3)                          |
+   +-----------+-------------------+------------+--------------------------------------+
+   | +0x14     | maybe_mouse       | verified   | Demo_Render's mouse argument         |
+   +-----------+-------------------+------------+--------------------------------------+
+   | +0x18     | hdc               | verified   | GL_CreateWindow; Font_BuildOutlines  |
+   +-----------+-------------------+------------+--------------------------------------+
+   | +0x1c     | glyphs[256]       | verified   | GLYPHMETRICSFLOAT, filled by         |
+   |           |                   |            | wglUseFontOutlinesA                  |
+   +-----------+-------------------+------------+--------------------------------------+
+   | +0x181c   | fontListBase      | verified   | glGenLists(256); 1 when observed     |
+   +-----------+-------------------+------------+--------------------------------------+
+   | +0x1820   | lightPos          | verified   | Eryx_Vec4 (1, 0, 0); Ctx_SetLight,   |
+   |           |                   |            | Ctx_ApplyLight                       |
+   +-----------+-------------------+------------+--------------------------------------+
+   | +0x1830   | lightAmbient[3]   | verified   | doubles (1, 1, 1)                    |
+   +-----------+-------------------+------------+--------------------------------------+
+   | +0x1848   | eye, centre, up   | verified   | Eryx_Vec4s (0, 2, 0), (0, 0, 0),     |
+   |           |                   |            | (0, 0, 1); Ctx_SetCamera,            |
+   |           |                   |            | Ctx_ApplyCamera                      |
+   +-----------+-------------------+------------+--------------------------------------+
+   | +0x1878   | v1878[3]          | verified   | three Vec4s, zero; no use found      |
+   +-----------+-------------------+------------+--------------------------------------+
+   | +0x18a8   | savedCam[3]       | verified   | Demo_Render copies eye, centre, up   |
+   |           |                   |            | here, takes 8 off the first's x and  |
+   |           |                   |            | normalises it                        |
+   +-----------+-------------------+------------+--------------------------------------+
+   | +0x18d8   | matAmbient[3]     | verified   | doubles (0.1, 0.1, 0.1)              |
+   +-----------+-------------------+------------+--------------------------------------+
+   | +0x18f0   | matDiffuse[3]     | verified   | doubles (0.3, 0.6, 1.0)              |
+   +-----------+-------------------+------------+--------------------------------------+
+   | +0x1908   | xform             | inferred   | Eryx_Xform, 0x6c (section 2.1)       |
+   +-----------+-------------------+------------+--------------------------------------+
+   | +0x1978   | vec1978           | verified   | a std::vector the destructor frees   |
+   +-----------+-------------------+------------+--------------------------------------+
+   | +0x1988   | alpha             | verified   | double 1.0; Ctx_ApplyMaterial        |
+   +-----------+-------------------+------------+--------------------------------------+
+   | +0x1990   | maybe_blendDst    | inferred   | 0x303, GL_ONE_MINUS_SRC_ALPHA        |
+   +-----------+-------------------+------------+--------------------------------------+
+   | +0x19b0   | mipmaps           | verified   | byte 0; when set, the texture        |
+   |           |                   |            | loaders mipmap                       |
+   +-----------+-------------------+------------+--------------------------------------+
+   | +0x1bd4   | vec1bd4           | verified   | a std::vector the destructor frees   |
+   +-----------+-------------------+------------+--------------------------------------+
+   | +0x1bfc   | spline            | verified   | Spline_Construct (effects/level.txt  |
+   |           |                   |            | 4.3)                                 |
+   +-----------+-------------------+------------+--------------------------------------+
+   | +0x1c48   | logStream         | verified   | std::ofstream, 0x94                  |
+   +-----------+-------------------+------------+--------------------------------------+
+   | +0x1cdc   | fpsLog            | verified   | Dev_FpsLogOpen's records, 0x18 bytes |
+   |           |                   |            | each: time, frames per second, tag   |
+   +-----------+-------------------+------------+--------------------------------------+
+   | +0x1ce0   | fpsLogSeconds     | verified   | the log's length, 180.0              |
+   +-----------+-------------------+------------+--------------------------------------+
+   | +0x1cec   | cgContext         | verified   | Cg_CreateContext                     |
+   +-----------+-------------------+------------+--------------------------------------+
+   | +0x1cf0   | cgPrograms[1000]  | verified   | Cg_LoadVertexProgram and the others  |
+   +-----------+-------------------+------------+--------------------------------------+
+   | +0x2c90   | cgParams[16000]   | verified   | [slot * 16 + i];                     |
+   |           |                   |            | Cg_GetNamedParameter                 |
+   +-----------+-------------------+------------+--------------------------------------+
+   | +0x13630  | cgVertexProfile   | verified   | 0x1806, arbvp1                       |
+   +-----------+-------------------+------------+--------------------------------------+
+   | +0x13634  | cgFragmentProfile | verified   | 7000, arbfp1                         |
+   +-----------+-------------------+------------+--------------------------------------+
+   | +0x13638  | textures[300000]  | verified   | GL texture names; Ctx_BindTexture    |
+   +-----------+-------------------+------------+--------------------------------------+
+   | +0x1385b8 | textureBase       | verified   | 0; added to ids below 85000          |
+   +-----------+-------------------+------------+--------------------------------------+
+   | +0x1385bc | records48         | verified   | 10,000 x 0x48, constructor           |
+   |           |                   |            | 0x00408440; no use found             |
+   +-----------+-------------------+------------+--------------------------------------+
+   | +0x1e823c | models3ds         | verified   | 1,000 x 300, constructor 0x004023b0; |
+   |           |                   |            | maybe_Mesh_Load3ds                   |
+   +-----------+-------------------+------------+--------------------------------------+
+   | +0x231618 | vec231618         | verified   | a std::vector the destructor frees   |
+   +-----------+-------------------+------------+--------------------------------------+
+   | +0x231630 | fovAdd            | verified   | 0; Ctx_BeginFrame's fov is 75        |
+   |           |                   |            | plus this                            |
+   +-----------+-------------------+------------+--------------------------------------+
+   | +0x231638 | zNear, zFar       | verified   | 1.5 and 100; Demo_Render sets 0.1    |
+   |           |                   |            | and 1.0 every frame                  |
+   +-----------+-------------------+------------+--------------------------------------+
+   | +0x231648 | maybe_targetSize  | inferred   | 512; Demo_Render sets 512 again      |
+   +-----------+-------------------+------------+--------------------------------------+
+   | +0x23164c | logStream2        | verified   | std::ofstream, 0x94; ends the struct |
+   +-----------+-------------------+------------+--------------------------------------+
+
+   Everything not in the table is undefined in the type: no constructor
+   default and no use has been found for it. The two std::ofstreams
+   are 0x94 bytes: the vbtable at 0x00444810 puts their ios base at
+   +0x60, and MSVC 7.1's ios_base and basic_ios add 0x34 [inferred]
+   - which ends the second exactly at the CRT static 0x0068c5e8.
+
+   The perspective that Ctx_BeginFrame sets from fovAdd, zNear
+   and zFar is replaced by Demo_DrawScene's glOrtho every frame
+   (effects/level.txt 2).
+
+2.1.  Eryx_Xform
+
+   0x6c bytes, constructor 0x004021f0 [verified, the constructor]. Its
+   defaults make it a transform [inferred]: pos (0, 0, 0) at +0x0, a
+   double at +0x10 (0.0), a zero Vec4 at +0x18, scale (1, 1, 1) at
+   +0x28, the three unit axes at +0x38, +0x48 and +0x58 - x, then z,
+   then y - and a flag byte at +0x68. Demo_DrawScene writes the scale
+   to (1, 1, 1) each frame; nothing else that reads it has been found.
+
+3.  The GPU check
+
+   Ctx_DetectGpu (0x0040ae20), called once from Demo_Init, sets isATI
+   from GL_VENDOR
+   and gpuFactor from substrings of GL_RENDERER - "58" 1.2, "59" 1.4,
+   "9600" 1.5, "X300" 1.6, "X600" 1.8, "9700" 2.0, "9800" 2.75, "X800"
+   and "6800" 2.95; ATI defaults to 1.5 - and maybe_gpuQuirk to 0x1450
+   for "5200" or "6200" [verified]. Nothing reads any of the three
+   (section 4).
+
+4.  What is used, and what is not
+
+   Two checks, together [verified, a scan of every instruction's
+   constant operands for the field ranges (tools/ghidra/
+   eryx_disp_refs.java); observed, the shim's WATCH - hardware data
+   breakpoints armed before the load and held to g_demoTime 184]:
+
+   +--------------------+--------+------------------------------------------+
+   | Field              | Bytes  | Accessed by                              |
+   +====================+========+==========================================+
+   | textures           | 1.2 M  | Ctx_BindTexture, the texture loaders,    |
+   |                    |        | maybe_ProjTex_Setup - a handful of the   |
+   |                    |        | 300,000 slots                            |
+   +--------------------+--------+------------------------------------------+
+   | records48          | 720 K  | nothing after construction               |
+   +--------------------+--------+------------------------------------------+
+   | models3ds          | 300 K  | maybe_Mesh_Load3ds, once, for the absent |
+   |                    |        | man.3ds                                  |
+   +--------------------+--------+------------------------------------------+
+   | cgParams,          | 68 K   | the Cg wrappers, for four programs that  |
+   | cgPrograms         |        | do not exist (subsystems/framework.txt   |
+   |                    |        | 10)                                      |
+   +--------------------+--------+------------------------------------------+
+   | isATI, gpuFactor,  | 13     | Ctx_DetectGpu's one write each; never    |
+   | maybe_gpuQuirk     |        | read                                     |
+   +--------------------+--------+------------------------------------------+
+   | maybe_mouse        | 4      | written each frame by Demo_Render; never |
+   |                    |        | read                                     |
+   +--------------------+--------+------------------------------------------+
+   | savedCam           | 48     | written each frame by Demo_Render; never |
+   |                    |        | read                                     |
+   +--------------------+--------+------------------------------------------+
+   | maybe_targetSize   | 4      | written each frame; never read           |
+   +--------------------+--------+------------------------------------------+
+   | v1878, the three   | ~190   | nothing after construction               |
+   | vectors, xform but |        |                                          |
+   | its scale          |        |                                          |
+   +--------------------+--------+------------------------------------------+
+   | logStream,         | 308    | the developer-log functions, whose flags |
+   | logStream2, the    |        | the release never sets (overview.txt     |
+   | log fields         |        | 5.4)                                     |
+   +--------------------+--------+------------------------------------------+
+   | the font, light,   | about  | every frame                              |
+   | camera, material,  | 6.3 K  |                                          |
+   | alpha, hdc         |        |                                          |
+   +--------------------+--------+------------------------------------------+
+
+   Of 2.2 MB, about 6 KB does work in the release. The texture table is
+   52 percent of the object, the unused records 31, the 3DS slots 13.
+
+   The object reads as a general demo-engine context carried into a
+   small production rather than built for it [inferred]: a texture
+   namespace with ranges by owner (ids below 85000 offset by
+   textureBase, 3DS materials from 100000, their alpha maps from
+   100050 - maybe_Mesh_Load3ds), a full .3ds reader with its keyframer
+   (Model3ds_Parse), a Cg layer with a projected-texture pass and two
+   blurs, a progress hook for a loading screen, per-card tuning by GPU
+   model, developer logs and a shared transform - alongside a failed
+   FMOD message box titled "Project effect 3. Demofeast !", left from
+   an earlier production (subsystems/framework.txt 6). savedCam - the
+   camera lowered by 8 and normalised - and maybe_targetSize 512 would
+   fit the missing projected-texture shadow pass, whose vertex program
+   takes ModelViewLightProj [guess].
+
+5.  Open questions
+
+   o What the three std::vectors and the 0x48-byte records were for;
+     nothing in the release fills them.
+   o Whether savedCam and maybe_targetSize belonged to the missing Cg
+     pass (section 4).

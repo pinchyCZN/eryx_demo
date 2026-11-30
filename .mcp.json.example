@@ -1,0 +1,31 @@
+{
+  "_comment": [
+    "Copy to .mcp.json and replace every <...> with a real path.",
+    ".mcp.json itself is gitignored: it names one machine's layout,",
+    "and the bridge lives outside this repository.",
+    "",
+    "ghidra_eryx  the bridge to a running Ghidra, started THROUGH",
+    "             tools/ghidra_mcp_guard.py, which binds it to the Ghidra",
+    "             reporting project 'eryx' and refuses every other. Several",
+    "             Ghidras can share a machine and A PORT DOES NOT IDENTIFY",
+    "             ONE, so no GHIDRA_MCP_URL is set here: the guard finds",
+    "             the port itself, on every call. CLAUDE.md 2.1.",
+    "",
+    "             The same bridge carries the debugger_* tools, inert",
+    "             unless a debugger server answers on GHIDRA_DEBUGGER_URL."
+  ],
+  "mcpServers": {
+    "ghidra_eryx": {
+      "type": "stdio",
+      "command": "<path to python.exe>",
+      "args": [
+        "<path to this repo>/tools/ghidra_mcp_guard.py",
+        "<path to bridge_mcp_ghidra.py>"
+      ],
+      "env": {
+        "GHIDRA_MCP_REQUIRE_PROGRAM_SELECTORS": "all",
+        "GHIDRA_DEBUGGER_URL": "http://127.0.0.1:8099"
+      }
+    }
+  }
+}

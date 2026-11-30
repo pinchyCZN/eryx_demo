@@ -1,0 +1,135 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project DefaultTargets="Build" ToolsVersion="15.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <!-- The port: C++98, 32-bit, OpenGL 3.3 core. The post-build step
+       copies the release's meshes, textures and music next to the exe
+       from EryxRelease (read only; default reverse\ghidra\). -->
+  <ItemGroup Label="ProjectConfigurations">
+    <ProjectConfiguration Include="Debug|Win32">
+      <Configuration>Debug</Configuration>
+      <Platform>Win32</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Release|Win32">
+      <Configuration>Release</Configuration>
+      <Platform>Win32</Platform>
+    </ProjectConfiguration>
+  </ItemGroup>
+
+  <PropertyGroup Label="Globals">
+    <VCProjectVersion>15.0</VCProjectVersion>
+    <ProjectGuid>{DC24C597-D49B-4682-BE46-6DEFE788F138}</ProjectGuid>
+    <RootNamespace>eryx</RootNamespace>
+    <WindowsTargetPlatformVersion>10.0.17134.0</WindowsTargetPlatformVersion>
+  </PropertyGroup>
+
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
+  <PropertyGroup Label="Configuration">
+    <ConfigurationType>Application</ConfigurationType>
+    <PlatformToolset>v141</PlatformToolset>
+    <CharacterSet>MultiByte</CharacterSet>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)'=='Debug'" Label="Configuration">
+    <UseDebugLibraries>true</UseDebugLibraries>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)'=='Release'" Label="Configuration">
+    <UseDebugLibraries>false</UseDebugLibraries>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
+  <ImportGroup Label="PropertySheets">
+    <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')" Label="LocalAppDataPlatform" />
+  </ImportGroup>
+
+  <PropertyGroup>
+    <OutDir>$(ProjectDir)..\..\build\eryx\$(Configuration)\</OutDir>
+    <IntDir>$(ProjectDir)..\..\build\obj\eryx\$(Configuration)\</IntDir>
+    <EryxRelease Condition="'$(EryxRelease)'==''">$(ProjectDir)..\..\reverse\ghidra\</EryxRelease>
+    <LocalDebuggerWorkingDirectory>$(OutDir)</LocalDebuggerWorkingDirectory>
+    <DebuggerFlavor>WindowsLocalDebugger</DebuggerFlavor>
+  </PropertyGroup>
+
+  <ItemDefinitionGroup>
+    <ClCompile>
+      <WarningLevel>Level4</WarningLevel>
+      <PreprocessorDefinitions>WIN32;_WINDOWS;_CRT_SECURE_NO_WARNINGS;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <Link>
+      <SubSystem>Windows</SubSystem>
+      <GenerateDebugInformation>true</GenerateDebugInformation>
+      <AdditionalDependencies>opengl32.lib;winmm.lib;%(AdditionalDependencies)</AdditionalDependencies>
+    </Link>
+    <PostBuildEvent>
+      <Command>xcopy /d /y /q /i "$(EryxRelease)meshes\*.obj" "$(OutDir)meshes\" &gt; nul
+xcopy /d /y /q /i "$(EryxRelease)textures\*" "$(OutDir)textures\" &gt; nul
+xcopy /d /y /q /i "$(EryxRelease)music\*.ogg" "$(OutDir)music\" &gt; nul
+xcopy /d /y /q /i "$(ProjectDir)..\third_party\liberation_mono\LiberationMono-Bold.ttf" "$(OutDir)fonts\" &gt; nul
+xcopy /d /y /q /i "$(ProjectDir)..\third_party\liberation_mono\License.txt" "$(OutDir)fonts\" &gt; nul
+xcopy /d /y /q /i "$(ProjectDir)..\third_party\liberation_mono\COPYING" "$(OutDir)fonts\" &gt; nul</Command>
+      <Message>Copying the release's meshes, textures and music, and the font, next to eryx.exe</Message>
+    </PostBuildEvent>
+  </ItemDefinitionGroup>
+  <ItemDefinitionGroup Condition="'$(Configuration)'=='Debug'">
+    <ClCompile>
+      <Optimization>Disabled</Optimization>
+      <RuntimeLibrary>MultiThreadedDebug</RuntimeLibrary>
+    </ClCompile>
+  </ItemDefinitionGroup>
+  <ItemDefinitionGroup Condition="'$(Configuration)'=='Release'">
+    <ClCompile>
+      <Optimization>MaxSpeed</Optimization>
+      <RuntimeLibrary>MultiThreaded</RuntimeLibrary>
+    </ClCompile>
+  </ItemDefinitionGroup>
+
+  <ItemGroup>
+    <ResourceCompile Include="host\eryx.rc" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="core\crt.cpp" />
+    <ClCompile Include="core\file.cpp" />
+    <ClCompile Include="core\glapi.cpp" />
+    <ClCompile Include="core\gl1.cpp" />
+    <ClCompile Include="core\glut.cpp" />
+    <ClCompile Include="core\jpeg.cpp" />
+    <ClCompile Include="core\music.cpp" />
+    <ClCompile Include="core\outline.cpp" />
+    <ClCompile Include="core\truetype.c">
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+    </ClCompile>
+    <ClCompile Include="core\profile.cpp" />
+    <ClCompile Include="demo\ctx.cpp" />
+    <ClCompile Include="demo\font.cpp" />
+    <ClCompile Include="demo\framework.cpp" />
+    <ClCompile Include="demo\load.cpp" />
+    <ClCompile Include="demo\loadtest.cpp" />
+    <ClCompile Include="demo\map.cpp" />
+    <ClCompile Include="demo\objects.cpp" />
+    <ClCompile Include="demo\spline.cpp" />
+    <ClCompile Include="demo\vec4.cpp" />
+    <ClCompile Include="demo\viewer.cpp" />
+    <ClCompile Include="demo\render.cpp" />
+    <ClCompile Include="host\host_win32.cpp" />
+    <ClCompile Include="host\music_win32.cpp" />
+    <ClCompile Include="..\third_party\stb_vorbis\stb_vorbis.c">
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+    </ClCompile>
+    <ClCompile Include="..\third_party\jpgd\jpgd.cpp">
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <PreprocessorDefinitions>JPGD_USE_SSE2=0;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClInclude Include="core\crt.h" />
+    <ClInclude Include="core\file.h" />
+    <ClInclude Include="core\glapi.h" />
+    <ClInclude Include="core\gl1.h" />
+    <ClInclude Include="core\glut.h" />
+    <ClInclude Include="core\jpeg.h" />
+    <ClInclude Include="core\music.h" />
+    <ClInclude Include="core\outline.h" />
+    <ClInclude Include="core\profile.h" />
+    <ClInclude Include="core\types.h" />
+    <ClInclude Include="demo\demo.h" />
+    <ClInclude Include="demo\framework.h" />
+    <ClInclude Include="demo\loadtest.h" />
+    <ClInclude Include="..\third_party\jpgd\jpgd.h" />
+  </ItemGroup>
+
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+</Project>

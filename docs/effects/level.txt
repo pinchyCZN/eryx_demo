@@ -1,0 +1,488 @@
+PCDEMOS ERYX                                               Analysis Note
+
+
+                       THE LEVEL - ONE SCROLLING SCENE
+
+
+Abstract
+
+   The demo is one continuous scene. An orthographic camera scrolls
+   along the 400 columns of map2.bmp (formats/map2.txt): a field of
+   cubes raised from its grey pixels, and 25 kinds of object placed by
+   its coloured ones, each assembling, moving or tumbling on its own
+   clock. Everything is drawn three ways - tinted lit solids, a faint
+   additive wireframe, and a multiplicative fake shadow - over a tiled
+   starfield. Demo_Render (0x00419740) and Demo_DrawScene (0x00418ff0)
+   draw it; no other scene code runs in the release.
+
+Table of Contents
+
+   1. Time and the scroll
+   2. The camera and projection
+   3. The cube field
+   4. The objects
+      4.1. The dimension markers
+      4.2. The other object draws
+      4.3. The spline tubes
+      4.4. The portal and the lightning
+   5. The passes
+   6. The backdrop
+   7. Reconstruction notes
+   8. What it looks like
+   9. Open questions
+
+1.  Time and the scroll
+
+   The scene reads the demo clock C at demo+0x28 (subsystems/
+   framework.txt 5): C starts at -5 and runs at 1.8 times wall time,
+   16 percent faster again from 160 s. Times in seconds below are
+   C / 1.8, as the code computes them - which is g_demoTime less 2.78 s
+   until 160 s [verified, the start value; observed, the rate].
+
+   The scroll position is X = C * 1.2 map columns [verified,
+   Demo_Render, Map_DrawCubes, Map_DrawObjects], plus, from 181 s, a
+   term ((C/1.8 - 181) * 0.7)^3 that speeds the last seconds up
+   [verified, Demo_Render]. 1.2 * 1.8 = 2.16 columns a second, so the
+   400 columns take 185 s - the demo's length (184.5 s) [inferred].
+
+2.  The camera and projection
+
+   Demo_Render sets the camera through Ctx_SetCamera [verified]:
+
+    eye     (X - 5, 10 - P * 0.01, 10)
+    centre  (X + P, 0, 0)
+    up      (0, 1, 0)
+
+   P = 128 * E((C/1.8 - 130) * 0.3) - 128 * E((C/1.8 - 136) * 0.6),
+   where E is Math_Ease (0x00401460) with p = 1 on a value clamped to
+   0..1: a look 128 columns ahead between 130 s and 136 s, and back
+   [verified]. Math_Ease(x, p) = (1 - ((1 + cos(pi x)) / 2)^((p + 1) /
+   2))^p, through the CRT's _CIpow (0x00433320) [verified, the
+   arithmetic; inferred, that 0x00433320 is _CIpow, from its MSVC 7.1
+   prologue]; p = 1 is the cosine ease (1 - cos(pi x)) / 2.
+
+   Demo_Render first sets a second camera from the mouse, copies it to
+   demo+0xa30 and overwrites it - a debugging view [inferred].
+
+   Demo_DrawScene replaces the projection with glOrtho [verified]:
+
+    left  = S     right = -1.375 * S     bottom = S     top = -S
+    near  = (1 - clamp01((C + 6) * 0.1)) * 160 - 98.5      far = 200
+
+    S = 4 * E2(clamp01((C/1.8 - 151) * 0.15)) - 14
+        - 4 * sin(pi * clamp01((C/1.8 - 130) * 0.1))
+
+   E2 is Math_Ease with p = 2. S starts at
+   -14: a view 33.25 wide by 28 high - aspect 1.1875 whatever the
+   window's - set off-centre to the right. It dips during 130 - 140 s
+   and closes to -10 from 151 s, zooming in [verified, the expressions;
+   the resulting motion is inferred]. near sweeps from 61.5 to -98.5
+   over the first 10 clock units.
+
+3.  The cube field
+
+   Map_DrawCubes (0x00412120), argument wire [verified]:
+
+   o srand(0x392fa) every call, so the rand() sequence - and every
+     random choice below - is the same every frame.
+   o Columns from X - 35 to X + 45, clamped to 0..399; all 50 rows.
+   o A pixel b above 10 (the grey copy) is a cube at (x, h, row - 25),
+     scaled (1, |b - 128| * 0.04 + 1, 1) and turned h * 20 degrees about
+     (r1, r2, 0), r1 and r2 from rand() - glutSolidCube(1) solid,
+     glutWireCube(1) wire.
+   o h combines a rise of up to -40 and a fall of up to 69 eased in on
+     timers that depend on C, the column and rand(), gated by
+     probabilities that change at 39.5 s and 144 s. Cubes with h
+     outside -38..38 are not drawn. h is stored per cell at demo+0x18
+     for Map_DrawObjects to stand objects on.
+   o Colours by column x [verified]:
+
+    x < 80      solid (-0.9, -0.9, -0.99)    wire (p+0.15, p+0.15, p+0.15)
+    80 - 235    solid (-1.0, -0.9, -0.7)     wire (0.1, 0.1, p+0.27)
+    236 up      solid (-0.86, -0.9, -0.97)   wire (p+0.19, 0.14, 0.13)
+
+     p = 0.165 * max(sin(pi T + 0.3 sin(0.282 x) + 1.2), 0)^8 *
+     clamp01((T - 31) * 0.2), zeroed while sin(12 T + 0.2 x) < 0; T is
+     the raw clock at 0x0068c628. A rand() draw below 0.005 (0.008 from
+     column 80) replaces a cube's colour with one from a second pulse.
+
+4.  The objects
+
+   Map_DrawObjects (0x004180a0), arguments (wire, shadow) [verified]:
+
+   o srand(0x392fa) every call.
+   o Columns from X - 65 to X + 65 + 55 * clamp01((C - 120) * 0.4).
+     Within that, ids 1, 3, 5, 13, 21, 25 draw only within X +- 26, and
+     ids 2, 4, 6, 10, 14, 16, 19, 20, 22, 23 within X +- 35.
+   o Rows 49 down to 0 per column. A marker outside its own window
+     ENDS THE COLUMN - the rows after it are not examined [verified].
+   o Ids 9, 12 and 22 move along x [verified]: x + 212 - 0.8 C (9);
+     x + 216 - (0.3 sin(1.32 row) + 1.2) * 0.73 C (12); x + 464 - 2.1 C
+     + 60 * (clamp01((C/1.8 - 130) * 0.3) - clamp01((C/1.8 - 136) *
+     0.6)) (22) - plain clamps, not Math_Ease. Id 21 has the same form
+     with every term multiplied by zero. All are clamped to 0..399.
+   o Height: the cube heights at demo+0x18, interpolated along the
+     row at the object's x [verified, the form].
+   o phase = ((C * 1.2 - x) - row * 0.4 + 4) * -0.2 and the cell index
+     row * 400 + x go to the object's draw (Obj_DrawById); the index
+     picks 100 doubles from the random table at demo+8.
+
+   Each Obj_Draw function (formats/map2.txt 4) sets its colour, its
+   offset and scale, and draws its mesh with Mesh_Draw, or with
+   Mesh_DrawBuildUp driven by a t from phase (typically 7.5 - 2 *
+   phase, so the mesh assembles as the camera arrives). Several add
+   motion: id 4 a second copy turning at 54 C (1 - 0.3 r) degrees, id 5
+   a sawtooth spin, id 6 a bounce, id 8 two orbiting copies, id 14 a
+   turn at 20 C. The longer draws are sections 4.2 - 4.4.
+
+4.1.  The dimension markers
+
+   Id 2, Obj_DrawDimension (0x00415660), is the 3D text: a technical
+   drawing's dimension line, whose number is its own animation
+   [verified, decompile; observed, the shim]. It draws in the solid
+   pass only (wire 0, shadow 0), unlit:
+
+   o The value is v = clamp01(2 - phase) - 0 before the camera
+     arrives, 1 once it has - printed by _gcvt with 5 significant
+     digits, so 0 and 1 come out "0." and "1." and a small value in
+     exponent form ("7.3425e-002"). At g_demoTime 75 the six markers
+     drawn print "1.", "1.", "1.", "0.1272", "0.", "0." [observed,
+     a hook on Font_Print].
+   o The colour is (2 r0, 2 r1, 2 r2), r the first three doubles of
+     the marker's slice of the random table: a fixed colour per marker.
+   o The text is centred on the marker: Font_Print shifts it by its
+     width * -0.5 (Font_TextWidth, the glyphs' gmfCellIncX summed) and
+     its length * 0.03, and draws it scaled (0.7, 0.7, 0.1).
+   o The line (GL_LINES, width 1.0) runs from each side of the text
+     outward by L = (rand * 7 + 1) * v, with arrowheads 0.3 long and
+     0.3 wide and a 0.6 tick at each end - so the arrows grow with v.
+
+   The font is Font_BuildOutlines' (0x0040a7c0): wglUseFontOutlinesA of
+   "Courier new", bold, height -24, into 256 display lists, characters
+   0 - 0x7a, extrusion 0.1. Font_Print sets glListBase to the lists'
+   base but calls glCallList(c + 1), and glListBase does not apply to
+   glCallList - each character finds its glyph only because the base is
+   1, the first lists the context made [verified, the calls; observed,
+   the base read live]. The call's deviation is 100.0 and its format
+   WGL_FONT_POLYGONS [verified].
+
+   What the lists hold, read back on Windows 10 in GL_FEEDBACK mode
+   [observed]: triangles only, front faces at z 0 and back faces at
+   z -0.1, the sides between; each list ends with a translate of exactly
+   its gmfCellIncX, 0.52978515625 for every character (the font is
+   monospaced). The front and back faces wind the same way in object
+   space, and the list switches the front face between them, so the
+   culling of a triangle is not its winding alone. The geometry is the
+   system's: another Windows or another Courier New may make other
+   lists.
+
+   The draw takes one Math_RandUnit and leaves the line width at 1.5.
+
+4.2.  The other object draws
+
+   [verified, decompile and disassembly, every constant read from the
+   database.] All take (phase, index, wire, shadow); r0, r1 ... are the
+   doubles of the object's slice of the random table.
+
+   +----+---------------------+--------------------------------------------------+
+   | Id | Draw                | What it does                                     |
+   +====+=====================+==================================================+
+   |  7 | Obj_DrawDome        | dome.obj object 0 drawn by itself in one         |
+   |    |                     | GL_QUADS: each vertex v becomes norm(v) *        |
+   |    |                     | min(|v|, R) * w. R = 40 until C/1.8 = 140 s,     |
+   |    |                     | then per face max(2((C - 56) - 27 x0 - 240), 0)  |
+   |    |                     | + 16 (x0 the face's first normalised x): the     |
+   |    |                     | dome snaps to a radius-16 sphere at 140 s and    |
+   |    |                     | its faces regrow one by one. w = 1 + 0.02 sin(2C |
+   |    |                     | + 10 y) inside radius 16, and the whole is       |
+   |    |                     | scaled 1 + 0.04 sin(2C), both only before 140 s. |
+   |    |                     | Turns e * p * 8.2 degrees about (-0.1, 1, 0), p  |
+   |    |                     | = clamp01(2 - phase), e a Math_Ease of a 0.3 C   |
+   |    |                     | sawtooth. Normals from the unmoved face.         |
+   +----+---------------------+--------------------------------------------------+
+   |  9 | Obj_DrawTarkus1     | tarkus1.obj object 0, and seven tentacles        |
+   |    |                     | (section 4.3, 5 sides, radius 1.4 (1 - 0.05      |
+   |    |                     | i)^2, up (0, 1, 0)). Wire pass also: two beam    |
+   |    |                     | quads textured gradient13.jpg, colour (0.7, 0.8, |
+   |    |                     | 1) fading to black over 15 units, unlit, smooth. |
+   +----+---------------------+--------------------------------------------------+
+   | 12 | Obj_DrawRoach       | roach.obj object 2 (the body) in all passes;     |
+   |    |                     | object 1 (a leg) six times, k = -3 .. 2, solid   |
+   |    |                     | and wire only, at (0.6 k + 0.4, -0.6, -0.3       |
+   |    |                     | cos((k + 3) / 6 2 pi)), swung 20 cos(a) degrees  |
+   |    |                     | about (-1.37, 0, 1) and lifted 0.07 sin(a), a =  |
+   |    |                     | 3C + 50 r1 + (0.3 r0 + 1) 1.3 k. Object 0 is     |
+   |    |                     | never drawn. Wire pass also: two gradient13.jpg  |
+   |    |                     | beam quads, grey 0.4.                            |
+   +----+---------------------+--------------------------------------------------+
+   | 13 | Obj_DrawLight       | light.obj object 0 turning 180 C degrees about y |
+   |    |                     | and scaled in y by 0.9 + 0.1 sin(3C); object 1   |
+   |    |                     | still. Wire pass also: a blob41b.jpg glow quad   |
+   |    |                     | 6 x 10 at y 3, colour (0.6, 0.6, 0.65) - the     |
+   |    |                     | glows on the spires.                             |
+   +----+---------------------+--------------------------------------------------+
+   | 18 | Obj_DrawFinalle     | finalle.obj object 0 at y 8.6 turning -10 C      |
+   |    |                     | degrees about x, and the portal - section 4.4.   |
+   |    |                     | No shadow pass.                                  |
+   +----+---------------------+--------------------------------------------------+
+   | 19 | Obj_DrawBandPath    | the purple bands. Solid pass only, unlit: a      |
+   |    |                     | GL_QUAD_STRIP one unit wide, n = 500 *           |
+   |    |                     | Math_Ease(clamp01(1 - phase / 2), 1) steps of    |
+   |    |                     | 0.1 along -x; every tenth step reads row         |
+   |    |                     | index / 20 + i of the table and turns 90 degrees |
+   |    |                     | about y when its first double is below 0.08.     |
+   |    |                     | Colour (0.3, 0.6 r0, 0.8).                       |
+   +----+---------------------+--------------------------------------------------+
+   | 20 | Obj_DrawPipePath    | a pipe: a tube (section 4.3) of radius 0.2,      |
+   |    |                     | 7 sides (3 in the shadow pass), through n = 50 * |
+   |    |                     | Math_Ease(clamp01(2 - phase), 1) steps of 0.5,   |
+   |    |                     | turning 45 degrees about y on even steps where   |
+   |    |                     | r_i < 0.38, rising out of the ground over the    |
+   |    |                     | first three points. No wire pass.                |
+   +----+---------------------+--------------------------------------------------+
+   | 21 | Obj_DrawVase        | vase.obj object 0, and three tapering strands    |
+   |    |                     | growing from it (section 4.3, 6 sides, radius    |
+   |    |                     | 1.3 (1 - 0.05 i)^2) - the wire 'trees', pink in  |
+   |    |                     | the wire pass (0.25, 0.2, 0.2).                  |
+   +----+---------------------+--------------------------------------------------+
+   | 22 | Obj_DrawFish        | fish.obj object 0 drawn by itself in one         |
+   |    |                     | GL_QUADS, each vertex's y bent: A = max((x + 6)  |
+   |    |                     | 0.05, 0.3)^3, B = |0.125 z|^3, K = max((3 - y) / |
+   |    |                     | 3, 0)^2 where x < -1.5 else 0, a = 0.8 K + B +   |
+   |    |                     | A, y += 2 a sin(2C - a - 2B - 8K). Bobs 0.1      |
+   |    |                     | sin(2C), rocks 3 cos(2C) about z and 5 cos(C)    |
+   |    |                     | about x. Map_DrawObjects moves it in x.          |
+   +----+---------------------+--------------------------------------------------+
+   | 23 | Obj_DrawTorusRow    | seven glutSolidTorus(4, 6, 10, 40) 0.9 apart     |
+   |    |                     | along x, axes along x, each spinning +-10 C      |
+   |    |                     | degrees (+15 C for the fourth): a ribbed tunnel. |
+   |    |                     | Odd ones pulse: (0.2 s^2 - 1.5, 0.2 s^2 - 1.5,   |
+   |    |                     | 0.2 s^2 - 0.6), s = sin(5C + i pi / 9). No       |
+   |    |                     | build-up; phase and index unused.                |
+   +----+---------------------+--------------------------------------------------+
+   | 24 | Obj_DrawComputer    | computer.obj object 0 by Mesh_DrawBuildUp, and   |
+   |    |                     | five cables (section 4.3, 8 sides) starting at   |
+   |    |                     | (3.2, 4.6 r100, 8.9 r200 - 5.6), radius 0.7 +    |
+   |    |                     | 0.2 sin((0.3 k + 6) C + i), raised into place by |
+   |    |                     | 9 (Math_Ease(clamp01(2.6 - phase), 1) - 1) and   |
+   |    |                     | plunging 128 (0.05 i)^8 at their far ends.       |
+   +----+---------------------+--------------------------------------------------+
+
+   Solid colours are again negative tints (dome -0.8, fish (-1, -1,
+   -0.9), vase -4, computer (-1, -0.9, -0.8) ...); wire colours are
+   greys and pale blues near 0.2 - 0.28.
+
+4.3.  The spline tubes
+
+   Ids 9, 20, 21 and 24 build a path and sweep a tube along it with
+   Spline_DrawTube (0x00419f40) [verified]. The path is a local spline
+   object (Spline_Construct) holding std::vector<Eryx_Vec4>s of points
+   and of radii (in x).
+
+   For the grown strands (9, 21, 24), per strand j and step i = 0 ..
+   19, with s = 1 - 0.05 i and a, b, c, d rates from the table (a = r_j,
+   b = r_j+1, c = r_j+2, d = 1.2 r_j+102):
+
+    pos += dir
+    a += k s;  b += k s                  k = 0.0018 (9, 21) or 0.01 (24)
+    phi = 2 i sin(w C + o)^n             (0.6, 0.1 j, 4) for 9;
+                                         (0.3, index, 4) for 21;
+                                         (0.2, 0, 6) for 24
+    dir = Rot(0, a 0 + 0.04 sin(c C + phi), b 0 + 0.04 cos(d C + phi)) dir
+    point (1.3 pos.x, max(pos.y, 1.2) - (3.4 in the shadow pass), pos.z)
+    dir = Rot(0, 0.15 sin(b C + j), 0.15 cos(a C + j)) dir
+
+   Rot is Vec4_RotateEuler. The a 0 and b 0 terms are the code's own
+   multiplications by zero. dir starts as (1, 0, 0), Vase's as (0, 1,
+   0), and the tube's up is (0, 1, 0), Vase's (1, 0, 0) [verified].
+
+   Computer's cables differ [verified]: each starts at (0, 4.6 r_j+100,
+   8.9 r_j+200 - 5.6), reading past the cell's own 100 doubles; dir's
+   y is zeroed between the two rotations, so a cable stays level; and
+   its point is (1.3 pos.x + 3.2, max(pos.y, 1.2) - (3.4 in the shadow
+   pass) + 9 (e - 1) - 128 (0.05 i)^8, pos.z), e the rise ease. Its
+   1.2 stays a double where Vase's and Tarkus1's is stored as a float.
+
+   Spline_DrawTube(t0, t1, segments, sides) then sweeps a Catmull-Rom
+   curve through the points (tangents 0.5) [verified, disassembly]:
+
+   o It takes trunc(segments + segments (t1 - trunc t1) / t1) steps of
+     dt = (trunc t1 - trunc t0) / segments. The grown strands pass 0,
+     20, 20; the pipe passes 0, L, trunc L for its length L, so a
+     growing pipe gains a step only as L crosses each whole number.
+   o Each step is one GL_TRIANGLE_STRIP of sides + 1 vertex pairs,
+     joining a ring at t to a ring at t + dt. Ring k sits at angle
+     -2 pi k / sides, at p + r (n sin + b cos), with normal n sin + b
+     cos.
+   o Each ring has its own frame from its tangent T (the normalised
+     chord to the next point) and up: b = norm(T x up), n = T x b, b
+     = n x T, both normalised. The two rings of a strip are framed
+     separately and share no vertices with the next strip.
+   o The ring at t takes its point and radius from
+     Spline_EvalPointRadius, which treats every spline as closed:
+     within 2 of either end its indices wrap. The ring at t + dt, and
+     the chord to t + 2 dt, take their points from Spline_Eval, which
+     clamps an open spline's ends (Spline_Construct makes a spline
+     closed; Obj_DrawPipePath clears the flag).
+   o With t0 = 0 and dt = 1, as both callers above have it, every t
+     is whole, the fraction is 0 and every ring sits on a control
+     point: the curve's tangent terms and the wrap never reach the
+     picture [inferred]. The last chord of a pipe whose length is not
+     whole runs from its last point to itself, normalises to zero,
+     and collapses the last ring to a point - the pipe ends in a cone
+     [inferred].
+
+4.4.  The portal and the lightning
+
+   Obj_DrawFinalle's solid pass, culling and lighting off [verified]:
+
+   o The portal: 12 sectors k, each a GL_QUAD_STRIP of 100 pairs i. d
+     = 0.12 i; the pair's angles are k pi / 6 + i pi / 120 + C and that
+     plus pi / 6; h = 2 e (1 - d / 12)^4, e = Math_Ease(clamp01(2 -
+     phase), 1); vertices (4.2 h, d sin a, d cos a). Grey max(2 - 1.3 h,
+     0.1), black for even k. A disc of radius 11.9 in the yz plane,
+     twisted through 0.825 pi, bulging 8.4 e toward +x at its centre and
+     turning one radian per unit of C - the black and white spiral.
+   o The lightning, drawn inside the sector loop and so twelve times
+     over: 20 GL_LINE_STRIPs s, each from (8, 0, 0) with step (0.12, 0,
+     0) and srand(s * 0x392fa). Per vertex a Math_RandUnit below 0.02
+     turns the step 90 degrees about z (direction by a second draw).
+     Length L = 100 * max((C/1.8 - 180 - 0.1 s) * 0.4, 0)^4: none before
+     180 s; the drawn part runs from L - 1500 to L, grey j * 0.02.
+   o It ends with srand(0x5b7f) and turns culling and lighting back on.
+
+5.  The passes
+
+   Demo_DrawScene, after the projection and the backdrop (section 6)
+   [verified]:
+
+   +---+-------------------------+---------------------------------------+
+   | # | Call                    | State                                 |
+   +===+=========================+=======================================+
+   | 1 | Map_DrawCubes(0)        | lit, GL_FLAT, cull, depth test and    |
+   |   |                         | write, colour material on             |
+   +---+-------------------------+---------------------------------------+
+   | 2 | Map_DrawCubes(1)        | unlit, blend ONE ONE, depth write off,|
+   |   |                         | colour 0.1 0.1 0.2                    |
+   +---+-------------------------+---------------------------------------+
+   | 3 | Map_DrawObjects(0, 1)   | blend ZERO ONE_MINUS_SRC_COLOR, unlit,|
+   |   |                         | depth write off - the shadows         |
+   +---+-------------------------+---------------------------------------+
+   | 4 | Map_DrawObjects(0, 0)   | lit, as 1                             |
+   +---+-------------------------+---------------------------------------+
+   | 5 | Map_DrawObjects(1, 0)   | GL_LINE polygons, blend ONE ONE,      |
+   |   |                         | unlit, depth write off                |
+   +---+-------------------------+---------------------------------------+
+
+   srand(0x675ff) and srand(0x3341) are called between passes, but
+   both draw functions reseed with 0x392fa on entry, so neither seed
+   reaches them [verified].
+
+   Lighting for 1 and 4: material ambient (0, 0, 0) and diffuse
+   (1, 1, 1) through Ctx_ApplyMaterial; one directional light from
+   (0, 0.1, 1) with light-model ambient (1, 1, 1); then GL_COLOR_
+   MATERIAL on FRONT_AND_BACK and GL_AMBIENT (0x1200) only [verified].
+   So each object's glColor c is its AMBIENT and the diffuse stays
+   white, and a face lights to
+
+    c + max(n.l, 0)        clamped to 0..1 per channel
+
+   The negative colour is a tint subtracted from white light: faces
+   turned to the light (the +z side) show 1 + c, faces turned away and
+   the tops (n.l near 0.1) stay black [verified, the formula;
+   observed, section 8]. Tint (-0.9, -0.9, -0.99) on the first 80
+   columns lights to olive (0.1, 0.1, 0.01); Obj_DrawEryx's (0, -0.2,
+   -0.1) to pink (1, 0.8, 0.9). n is unnormalised (formats/obj.txt 4),
+   so a narrow face lights less.
+
+   The shadow pass draws each object squashed - glRotatef(60, 0, 0, 1)
+   and y scaled 2 - in grey 0.3; ids 7, 8, 20, 22 and 24 take their own
+   translate and scale instead of the rotation [verified]. The blend
+   multiplies the grey into what is behind: a darkened copy thrown
+   sideways [inferred].
+
+6.  The backdrop
+
+   With texture stars.jpg (context texture 0xc), colour 0.5, Demo_
+   DrawScene draws one quad translated to x = 1640 [verified]:
+
+    glVertex3f(-1000, -1000, 0)  glTexCoord2f( 0,  0)
+    glVertex3f( 1000, -1000, 0)  glTexCoord2f(50,  0)
+    glVertex3f(-1340,  1000, 0)  glTexCoord2f(50, 50)
+    glVertex3f(-3340,  1000, 0)  glTexCoord2f( 0, 50)
+
+   Each glTexCoord2f comes AFTER its vertex, so each vertex takes the
+   coordinate meant for the one before: the first vertex gets whatever
+   texture coordinate was current, and the 50 x 50 tiling shifts one
+   corner round [verified]. It is a sheared quad in the z = 0 plane,
+   drawn first.
+
+7.  Reconstruction notes
+
+   o Negative colours, the unnormalised face normals (formats/obj.txt
+     4) and the shifted texture coordinates are the look. Keep all
+     three.
+   o srand(0x392fa) and MSVC's rand() (0x343fd, 0x269ec3, >> 16 &
+     0x7fff) must be reproduced exactly; the layout of the field
+     depends on the sequence.
+   o The ortho box is in world units, not pixels: it ignores the
+     window's aspect, so a different aspect stretches the picture.
+   o The column-ending break in Map_DrawObjects (section 4).
+   o Font_Print's glCallList(c + 1) depends on the font's lists
+     starting at 1 (section 4.1). The port draws glyph c, and says so.
+   o GL_CULL_FACE LEAKS. Obj_DrawTarkus1 and Obj_DrawRoach (wire pass)
+     and Obj_DrawBandPath (solid pass) disable it and never re-enable
+     it, so every object drawn after one of them in that pass shows its
+     back faces - in the wire pass, its hidden edges. Demo_DrawScene
+     re-enables it before passes 1 and 4 [verified]. Obj_DrawFinalle
+     turns it on at its end. Draw order decides what leaks, so the
+     port keeps the state changes, not a cleaned-up version of them.
+   o Several draws read past their own 100 doubles of the random table
+     (r100, r102, r200; Obj_DrawBandPath rows index / 20 + i); all stay
+     inside the table's 60,000 rows [verified, the bounds]. The port
+     keeps the whole table.
+   o Obj_DrawFinalle's srand(0x5b7f) changes nothing seen: both map
+     draws reseed on entry and no draw after it in the pass calls
+     rand [inferred].
+   o Math_Ease calls whose results go unused (ids 13, 19, 20) and the
+     leftover `x = 2; do x >>= 1 while x` loops draw nothing; the
+     spline vectors are allocated and freed per strand per frame. None
+     of this is the look; the port may drop it, saying so.
+
+8.  What it looks like
+
+   [observed], tools/rundemo.py, the exe windowed at 1024 x 768,
+   music off, captures every 15 s of wall time (reverse/captures/ holds
+   none; the PNGs went to %TEMP%):
+
+   +--------+------------------------------------------------------+
+   | Wall s | On screen                                            |
+   +========+======================================================+
+   |   0    | white - the first frame                              |
+   +--------+------------------------------------------------------+
+   | 10-30  | "ASD" and "Beyond the walls of Eryx" as lilac and    |
+   |        | pink block letters; columns, light spires with glow  |
+   |        | sprites; cube terraces tinted olive on their +z      |
+   |        | faces, tumbling cubes, white and cyan wire edges     |
+   +--------+------------------------------------------------------+
+   |   75   | a blue-tinted city of tall blocks, purple bands, a   |
+   |        | wire dome; dimension markers "1", "0", "7.3425e-002" |
+   |        | with arrows                                          |
+   +--------+------------------------------------------------------+
+   | 135-165| warm tints, roaches, wire trees (vase strands); the  |
+   |        | view zoomed in                                       |
+   +--------+------------------------------------------------------+
+   |  180   | a black and white spiral portal over the starfield   |
+   +--------+------------------------------------------------------+
+
+   The demo quit by itself before 195 s with exit code 0. The absent
+   Cg programs change nothing on screen: no frame binds one
+   (subsystems/framework.txt 10).
+
+9.  Open questions
+
+   o The white first frame - Load_PresentFrame presenting an unpainted
+     back buffer during the load (structs/ctx.txt 1)? [guess]
+
+   o What reaches the screen in passes 1 - 5 - run it.
+   o demo+0xa30, and ctx+0x18a8 (structs/ctx.txt 4).

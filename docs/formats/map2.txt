@@ -1,0 +1,100 @@
+PCDEMOS ERYX                                               Analysis Note
+
+
+                     TEXTURES/MAP2.BMP - THE LEVEL MAP
+
+
+Abstract
+
+   map2.bmp is not a texture. It is the demo's whole layout: a 400 x 50
+   bitmap whose grey pixels are the heights of a field of cubes and
+   whose exactly coloured pixels place the 25 kinds of object. The
+   camera scrolls along its 400 columns for the length of the demo
+   (effects/level.txt).
+
+Table of Contents
+
+   1. The file
+   2. Two copies
+   3. Grey: the cube field
+   4. Colour: the object keys
+   5. Open questions
+
+1.  The file
+
+   BMP, 54-byte header, 400 x 50, 24 bits, uncompressed, 60,000 bytes
+   of pixels [verified, the header]. Demo_Load loads it twice through
+   maybe_Bmp_LoadRgb (0x0040b0a0) into 60,000-byte buffers at demo+0x10
+   and demo+0x14 [verified].
+
+   maybe_Bmp_LoadRgb is Bmp_ReadFile then Bmp_ConvertRgb, which turns
+   each pixel's B, G, R into R, G, B and keeps the rows in the file's
+   bottom-up order with their 4-byte padding [verified, disassembly
+   0x0040adc2 - 0x0040adfc]; the key table in section 4 matches the
+   file that way. Rows below are the file's, counted from its first
+   stored row - the image's bottom row. Width and height are not
+   returned; the code that indexes the buffer assumes 400 x 50.
+
+2.  Two copies
+
+   Demo_Load rewrites the demo+0x10 copy: every pixel whose three
+   channels are not equal takes the channels of the pixel after it, in
+   one pass from the first pixel, so a pixel takes its successor's
+   original channels [verified]. Seven coloured pixels are followed by
+   another coloured one and stay coloured; the rest of the copy is grey
+   - the heights [verified, the file]. The last pixel is grey, so the
+   read of the pixel after it never runs past the buffer. The demo+0x14
+   copy is untouched - the keys.
+
+3.  Grey: the cube field
+
+   Map_DrawCubes reads the first channel of each demo+0x10 pixel. A
+   value above 10 is a cube; its y stretch is |b - 128| * 0.04 + 1
+   (effects/level.txt 3).
+
+4.  Colour: the object keys
+
+   Map_DrawObjects compares each demo+0x14 pixel, as R G B, against
+   these keys and passes the id to Obj_DrawById [verified, decompile].
+   Count and columns are from the file [verified]:
+
+   +----+----------+------------------------------+-------+-----------+
+   | Id | R G B    | Draw (mesh)                  | Count | Columns   |
+   +====+==========+==============================+=======+===========+
+   |  1 | FF 00 00 | Obj_DrawCube2                | 14    | 192 - 227 |
+   |  2 | 00 00 FF | Obj_DrawDimension (-)        | 10    | 79 - 173  |
+   |  3 | 00 FF 00 | Obj_DrawGate                 | 10    | 39 - 62   |
+   |  4 | FF FF 00 | Obj_DrawTwirl                | 1     | 106       |
+   |  5 | 00 FF FF | Obj_DrawBridge               | 1     | 159       |
+   |  6 | FF 00 FF | Obj_DrawCompressor           | 3     | 202 - 223 |
+   |  7 | FF 80 80 | Obj_DrawDome                 | 1     | 360       |
+   |  8 | C0 FF 00 | Obj_DrawXeria                | 1     | 213       |
+   |  9 | C0 C0 FF | Obj_DrawTarkus1              | 1     | 314       |
+   | 10 | FF C0 40 | Obj_DrawEryx                 | 1     | 0         |
+   | 11 | 40 40 C0 | Obj_DrawEntrance             | 1     | 9         |
+   | 12 | FF 40 40 | Obj_DrawRoach                | 6     | 291 - 307 |
+   | 13 | 80 FF C0 | Obj_DrawLight                | 22    | 36 - 264  |
+   | 14 | FF 40 C0 | Obj_DrawWall                 | 3     | 95 - 142  |
+   | 15 | 40 C0 C0 | maybe_Obj_DrawWallFlipped    | 1     | 111       |
+   | 16 | 40 FF FF | Obj_DrawTerminal             | 3     | 110 - 155 |
+   | 17 | B4 FF FF | maybe_Obj_DrawTerminalWide   | 1     | 121       |
+   | 18 | B4 00 40 | Obj_DrawFinalle              | 1     | 385       |
+   | 19 | 00 40 B4 | Obj_DrawBandPath (-)         | 11    | 98 - 173  |
+   | 20 | 50 00 50 | Obj_DrawPipePath (-)         | 25    | 291 - 346 |
+   | 21 | 50 FF 40 | Obj_DrawVase                 | 4     | 273 - 285 |
+   | 22 | 50 40 50 | Obj_DrawFish                 | 1     | 279       |
+   | 23 | 50 FF 28 | Obj_DrawTorusRow (-)         | 1     | 78        |
+   | 24 | 32 50 32 | Obj_DrawComputer             | 1     | 151       |
+   | 25 | 32 FF 32 | Obj_DrawEnosi                | 2     | 92 - 101  |
+   +----+----------+------------------------------+-------+-----------+
+
+   (-) draws no .obj mesh. The mesh for each id is the slot its draw
+   function reads (formats/obj.txt 3) [verified, disassembly].
+
+   Four pixels are near-grey and match no key - R G B 77 7A 77 at
+   column 150, and 42 49 2C, 22 23 20, 31 38 1C at 212 - 214 [verified].
+   They only perturb the grey copy (section 2).
+
+5.  Open questions
+
+   o The four stray pixels: retouching residue, or meant?

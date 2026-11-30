@@ -1,0 +1,114 @@
+PCDEMOS ERYX                                               Analysis Note
+
+
+                       THE MESHES - WAVEFRONT .OBJ
+
+
+Abstract
+
+   The 23 files in meshes/ are Wavefront .obj text written by Wings 3D
+   0.98.36 [verified, every file's first line]. Mesh_LoadObj
+   (0x00410d40) reads the subset Wings writes: vertices, faces and
+   object breaks. It reads no normals, texture coordinates or
+   materials; Mesh_Draw computes one normal per face.
+
+Table of Contents
+
+   1. What the files hold
+   2. What the loader reads
+   3. The loaded layout
+   4. Drawing
+   5. Open questions
+
+1.  What the files hold
+
+   Per file [verified, the files]:
+
+    # Exported from Wings 3D 0.98.36
+    mtllib ./NAME.mtl
+    o NAME             one per object; g and usemtl follow it
+    #N vertices, M faces
+    v x y z            decimal, eight places
+    f a// b// c// d//  1-based vertex indices, global to the file
+
+   There are no vn or vt lines, and no .mtl files in the release.
+   Every face has three or four corners: no file has a larger polygon
+   [verified, a count over all 23]. Files hold from one object (most)
+   to five (xeria.obj, 7,110 vertices and 7,290 faces - the largest).
+
+2.  What the loader reads
+
+   Mesh_LoadObj is __thiscall on a mesh slot and reads the file with
+   iostreams, a whitespace token at a time [verified, decompile]:
+
+   o It skips tokens until one equals "v" (0x00444e6c), then reads
+     three floats into an Eryx_Vec4 {1, x, y, z} and repeats while the
+     next token is "v".
+   o It skips tokens until one equals "f" (0x00444e68), then reads each
+     corner as an int followed by two chars - the "//" - and discards
+     no index, because Wings writes none after the slashes.
+   o After the third corner it peeks: a digit means a fourth corner;
+     anything else makes the face a triangle whose fourth corner is a
+     copy of the third.
+   o A token beginning with 'o' closes the object; end of file closes
+     the last.
+
+   The vertex list is kept for the whole file, so the global indices
+   resolve across objects [verified].
+
+   Every other line - comments, mtllib, g, usemtl - is skipped by the
+   token search, not parsed.
+
+3.  The loaded layout
+
+    mesh slot (16 bytes, demo+0x1573c ...)  std::vector of objects
+      object (16 bytes)                     std::vector<Eryx_Face>
+        Eryx_Face (64 bytes)                Eryx_Vec4 v[4]
+          Eryx_Vec4 (16 bytes)              int w; float x, y, z
+
+   The four corners are copies, not indices. The slots, in Demo_Load's
+   order of loading [verified, the LEA ECX before each call]:
+
+   +----------+-------------+----------+-------------+
+   | Slot     | File        | Slot     | File        |
+   +==========+=============+==========+=============+
+   | 0x1573c  | cube2       | 0x157cc  | eryx        |
+   | 0x1574c  | gate        | 0x157dc  | entrance    |
+   | 0x1575c  | terminal    | 0x157ec  | vase        |
+   | 0x1576c  | twirl       | 0x157fc  | roach       |
+   | 0x1577c  | enosi       | 0x1580c  | light       |
+   | 0x1578c  | compressor  | 0x1581c  | wall        |
+   | 0x1579c  | dome        | 0x1582c  | fish        |
+   | 0x157ac  | xeria       | 0x1583c  | bridge      |
+   | 0x157bc  | tarkus1     | 0x1584c  | finalle     |
+   |          |             | 0x1585c  | computer    |
+   +----------+-------------+----------+-------------+
+
+   bridge2, cube, debris and electron are in the release and are not
+   loaded (overview.txt 5.1).
+
+4.  Drawing
+
+   Mesh_Draw (0x0040baf0) draws one object as GL_QUADS, one quad per
+   face, triangles included as quads with a repeated corner. Each face
+   gets one normal [verified, disassembly]:
+
+    n = -Cross(normalize(v0 - v1), normalize(v2 - v1))
+
+   which is the outward normal for counter-clockwise corners. It is NOT
+   normalised after the cross product, so its length is the sine of
+   the angle at v1 - 1 for a square corner, less for a narrow one - and
+   GL_NORMALIZE is never enabled [inferred, no immediate 0x0ba1 in
+   .text], so a narrow face lights darker. A port that normalises the
+   normal changes the shading.
+
+   Mesh_DrawBuildUp (0x0040b760) is the same with an assembly offset
+   driven by a time t: for face i of N, f = clamp01(t - 3i / N), and the
+   face moves (1 - f) * 15 - even faces back in z, odd faces up in y -
+   so a mesh assembles from its first face to its last as t rises
+   [verified].
+
+5.  Open questions
+
+   o The x87 epsilon at 0x004443d8 under which Vec4_Normalize gives a
+     zero vector.

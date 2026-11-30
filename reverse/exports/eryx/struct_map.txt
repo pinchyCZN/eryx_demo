@@ -1,0 +1,412 @@
+# demo struct map   format=demo-struct-map/1
+#
+# GENERATED from the Ghidra database by
+# tools/ghidra/demo_export_maps.java. Do not hand-edit:
+# the database is the source of truth and the next export
+# discards anything written here.
+#
+#   type,NAME,KIND,SIZE,SRC,ORIGIN[,note]
+#
+# struct and union members:
+#   <TAB>name,type,offset,count,size[,note]
+# enum members:
+#   <TAB>name,value
+# a typedef has no members; its target is the note.
+#
+# count is blank for a scalar, decimal for an array, NxM
+# for [N][M] with N outermost. size is the member total.
+# Hex carries 0x; offsets are at least four digits.
+#
+# SRC and ORIGIN come from the type's Ghidra description,
+# whose first line reads
+#     [verified] origin=0007e360  what the thing is
+# SRC is verified / inferred / observed / guess, and
+# untagged where the description says nothing - which
+# structmap.py check reports.
+#
+# PADS ARE EXPLICIT, as (pad) rows, so that members plus
+# pads equal SIZE exactly. check enforces it.
+#
+# Commas inside a name, type or note were replaced with
+# semicolons on export. Nothing else is escaped.
+
+type,CLIENT_ID,struct,0x8,untagged,
+	UniqueProcess,void *32,0x0000,,0x4
+	UniqueThread,void *32,0x0004,,0x4
+
+type,EHExceptionRecord,struct,0x1,untagged,,PlaceHolder Structure
+
+type,EHRegistrationNode,struct,0x1,untagged,,PlaceHolder Structure
+
+type,Eryx_Ctx,struct,0x2316E0,verified,004085e0,the shared context at 0x0045af08; from its constructor; destructor (0x00408bc0) and uses; size bounded by the CRT static at 0x0068c5e8
+	onProgress,void *,0x0000,,0x4,Ctx_Progress calls it with a double during the load; Load_PresentFrame (SwapBuffers) in the release [observed; watchpoint: load only]
+	isATI,byte,0x0004,,0x1,GL_VENDOR holds "ATI"; written once by Ctx_DetectGpu; never read [observed; watchpoint]
+	(pad),undefined,0x0005,,0x3
+	gpuFactor,double,0x0008,,0x8,1.2 .. 2.95 by GL_RENDERER; written once by Ctx_DetectGpu; never read [observed; watchpoint]
+	maybe_gpuQuirk,int,0x0010,,0x4,0x1450 on a GeForce FX 5200 or 6200; written once; never read [observed; watchpoint]
+	maybe_mouse,double *,0x0014,,0x4,Demo_Render's mouse argument; written every frame; never read [observed; watchpoint]
+	hdc,void *,0x0018,,0x4,the window's HDC (GL_CreateWindow); Font_BuildOutlines
+	glyphs,GLYPHMETRICSFLOAT,0x001C,256,0x1800,wglUseFontOutlinesA's metrics; Font_TextWidth reads gmfCellIncX
+	fontListBase,uint,0x181C,,0x4,glGenLists(256); 1 in practice
+	lightPos,Eryx_Vec4,0x1820,,0x10,(1; 0; 0); Ctx_SetLight
+	lightAmbient,double,0x1830,3,0x18,(1; 1; 1); GL_LIGHT_MODEL_AMBIENT
+	eye,Eryx_Vec4,0x1848,,0x10,(0; 2; 0); Ctx_SetCamera
+	centre,Eryx_Vec4,0x1858,,0x10,(0; 0; 0)
+	up,Eryx_Vec4,0x1868,,0x10,(0; 0; 1)
+	v1878,Eryx_Vec4,0x1878,3,0x30,three Vec4s; zero; never accessed after construction [verified; scan; observed; watchpoint]
+	savedCam,Eryx_Vec4,0x18A8,3,0x30,Demo_Render writes eye; centre; up here every frame (x - 8; normalised); never read [verified; scan]
+	matAmbient,double,0x18D8,3,0x18,(0.1; 0.1; 0.1)
+	matDiffuse,double,0x18F0,3,0x18,(0.3; 0.6; 1.0)
+	xform,Eryx_Xform,0x1908,,0x6C,Eryx_Xform (0x004021f0)
+	(pad),undefined,0x1974,,0x4
+	vec1978,undefined1,0x1978,16,0x10,a std::vector; the destructor frees +0x197c
+	alpha,double,0x1988,,0x8,1.0; Ctx_ApplyMaterial
+	maybe_blendDst,int,0x1990,,0x4,0x303 GL_ONE_MINUS_SRC_ALPHA
+	(pad),undefined,0x1994,,0x1C
+	mipmaps,byte,0x19B0,,0x1,0; the texture loaders add GL_LINEAR_MIPMAP_LINEAR and GL_GENERATE_MIPMAP when set
+	(pad),undefined,0x19B1,,0x223
+	vec1bd4,undefined1,0x1BD4,16,0x10,a std::vector; the destructor frees +0x1bd8
+	(pad),undefined,0x1BE4,,0x18
+	spline,undefined1,0x1BFC,76,0x4C,Spline_Construct
+	logStream,undefined1,0x1C48,148,0x94,std::ofstream (0x004082a0); the developer log
+	fpsLog,int,0x1CDC,,0x4,Dev_FpsLogOpen's records; 0x18 bytes each {double time; double fps; int tag}; flag 0x0045a328 only
+	fpsLogSeconds,double,0x1CE0,,0x8,the log's length; 180.0; flag 0x0045a328 only
+	(pad),undefined,0x1CE8,,0x4
+	cgContext,void *,0x1CEC,,0x4,Cg_CreateContext
+	cgPrograms,void *,0x1CF0,1000,0xFA0,CGprogram by slot
+	cgParams,void *,0x2C90,16000,0xFA00,CGparameter [slot * 16 + i]
+	(pad),undefined,0x12690,,0xFA0
+	cgVertexProfile,int,0x13630,,0x4,0x1806 arbvp1
+	cgFragmentProfile,int,0x13634,,0x4,7000 arbfp1
+	textures,uint,0x13638,300000,0x124F80,GL texture names; ids below 85000 are offset by textureBase
+	textureBase,int,0x1385B8,,0x4,0
+	records48,undefined1,0x1385BC,720000,0xAFC80,10000 x 0x48 (two std::vectors each); never accessed after construction [verified; scan; observed; watchpoint]
+	(pad),undefined,0x1E823C,,0x493DC
+	vec231618,undefined1,0x231618,16,0x10,a std::vector; the destructor frees +0x23161c
+	i231628,int,0x231628,,0x4,2
+	b23162c,byte,0x23162C,,0x1,0
+	(pad),undefined,0x23162D,,0x3
+	fovAdd,double,0x231630,,0x8,0; maybe_Ctx_BeginFrame's fov is 75 + this
+	zNear,double,0x231638,,0x8,1.5; Demo_Render sets 0.1
+	zFar,double,0x231640,,0x8,100.0; Demo_Render sets 1.0
+	maybe_targetSize,int,0x231648,,0x4,512; written again every frame by Demo_Render; never read [verified; scan]
+	logStream2,undefined1,0x23164C,148,0x94,std::ofstream (0x004082a0)
+
+type,Eryx_Demo,struct,0x15878,verified,004094e0,the demo object g_demo; 0x15878 bytes from Demo_Init's operator new; fields from Demo_Load (0x00415960) and its readers
+	vtbl,void *,0x0000,,0x4,g_vtbl_Demo (0x00444858)
+	loaded,int,0x0004,,0x4,1 after Demo_Load (Demo_Init)
+	randTable,double *,0x0008,,0x4,48;000;000 bytes of Math_RandUnit from srand(0x392fa); a draw reads 100 at cell * 800
+	(pad),undefined,0x000C,,0x4
+	mapGrey,byte *,0x0010,,0x4,map2.bmp as R G B; a coloured pixel given its successor's channels; Map_DrawCubes
+	mapKeys,byte *,0x0014,,0x4,map2.bmp as R G B; Map_DrawObjects' object keys
+	heights,double *,0x0018,,0x4,480;000 bytes; Map_DrawCubes stores a double per cell
+	(pad),undefined,0x001C,,0xC
+	clock,double,0x0028,,0x8,C: -5.0 at the end of Demo_Load; Demo_Render advances it
+	v30,double,0x0030,,0x8,0.0 in Demo_Load
+	frameCount,int,0x0038,,0x4,Demo_Render adds 1 a frame; nothing reads it
+	(pad),undefined,0x003C,,0x9F4
+	camCopy,Eryx_Vec4,0x0A30,3,0x30,Demo_Render copies ctx eye; centre; up here; nothing reads it
+	(pad),undefined,0x0A60,,0x404
+	texBase,int,0x0E64,,0x4,0; texture ids are texBase + 10; 11; 12
+	(pad),undefined,0x0E68,,0x13B28
+	mouse,double,0x14990,3,0x18,Demo_Render's copy of g_input; feeds only its debug camera
+	(pad),undefined,0x149A8,,0xD2C
+	ctx,Eryx_Ctx *,0x156D4,,0x4,&g_ctx; stored by Demo_Render; the font and texture calls
+	(pad),undefined,0x156D8,,0x64
+	meshes,Eryx_MeshSlot,0x1573C,19,0x130,the 19 .obj files (formats/obj.txt 3)
+	objColumn,int,0x1586C,,0x4,Map_DrawObjects: the object's clamped x; nothing reads it
+	objRow,int,0x15870,,0x4,Map_DrawObjects: its row; nothing reads it
+	(pad),undefined,0x15874,,0x4
+
+type,Eryx_Face,struct,0x40,verified,00410d40,one .obj face; 64 bytes; Mesh_Draw sends all four as a GL_QUADS quad.
+	v,Eryx_Vec4,0x0000,4,0x40,the corners; a triangle repeats its third as the fourth
+
+type,Eryx_FaceList,struct,0x10,verified,00410d40,one .obj object: std::vector<Eryx_Face>
+	alloc,undefined4,0x0000,,0x4,the allocator; empty
+	first,Eryx_Face *,0x0004,,0x4
+	last,Eryx_Face *,0x0008,,0x4
+	end,Eryx_Face *,0x000C,,0x4,end of the storage
+
+type,Eryx_MeshSlot,struct,0x10,verified,00410d40,one mesh: std::vector of its objects' Eryx_FaceList
+	alloc,undefined4,0x0000,,0x4,the allocator; empty
+	first,Eryx_FaceList *,0x0004,,0x4
+	last,Eryx_FaceList *,0x0008,,0x4
+	end,Eryx_FaceList *,0x000C,,0x4,end of the storage
+
+type,Eryx_Spline,struct,0x4C,verified,00402020,the tube objects' spline; 0x4c bytes (Spline_Construct; Spline_Clear; Obj_DrawPipePath's pushes).
+	points,Eryx_Vec4List,0x0000,,0x10,the Catmull-Rom control points
+	radii,Eryx_Vec4List,0x0010,,0x10,the tube radius per point; in x
+	third,Eryx_Vec4List,0x0020,,0x10,a third channel; channels > 2 only
+	fourth,Eryx_Vec4List,0x0030,,0x10,freed by Spline_Destruct; never filled
+	channels,int,0x0040,,0x4,lists Spline_EvalPointRadius evaluates; 3 from Spline_Clear; 2 from Spline_DrawTube
+	closed,byte,0x0044,,0x1,1 from Spline_Construct; 0: Spline_Eval clamps the ends
+	(pad),undefined,0x0045,,0x3
+	count,int,0x0048,,0x4,the points
+
+type,Eryx_Vec4,struct,0x10,verified,00410d40,the demo's vector; w tags state; x y z are floats. Written by Mesh_LoadObj with w = 1; Vec4_Normalize sets w = 2.
+	w,int,0x0000,,0x4,1 = a point or vector; 2 = normalised; 0 = invalid
+	x,float,0x0004,,0x4
+	y,float,0x0008,,0x4
+	z,float,0x000C,,0x4
+
+type,Eryx_Vec4List,struct,0x10,verified,00402080,a std::vector of Eryx_Vec4; 16 bytes: std_vector_Vec4_push_back grows last toward end.
+	alloc,undefined4,0x0000,,0x4,the allocator's slot
+	first,Eryx_Vec4 *,0x0004,,0x4
+	last,Eryx_Vec4 *,0x0008,,0x4
+	end,Eryx_Vec4 *,0x000C,,0x4,the capacity's end
+
+type,Eryx_Xform,struct,0x6C,inferred,004021f0,a transform: position; angle; scale and three axes; from its constructor's defaults; no reader of it has been found
+	pos,Eryx_Vec4,0x0000,,0x10,(0; 0; 0)
+	maybe_angle,double,0x0010,,0x8,0.0
+	v18,Eryx_Vec4,0x0018,,0x10,(0; 0; 0)
+	scale,Eryx_Vec4,0x0028,,0x10,(1; 1; 1); Demo_DrawScene writes (1; 1; 1)
+	axisX,Eryx_Vec4,0x0038,,0x10,(1; 0; 0)
+	axisZ,Eryx_Vec4,0x0048,,0x10,(0; 0; 1)
+	axisY,Eryx_Vec4,0x0058,,0x10,(0; 1; 0)
+	flag68,byte,0x0068,,0x1,0
+	(pad),undefined,0x0069,,0x3
+
+type,FrameInfo,struct,0x1,untagged,,PlaceHolder Structure
+
+type,GLYPHMETRICSFLOAT,struct,0x18,verified,0040a7c0,GLYPHMETRICSFLOAT; the SDK layout (wingdi.h)
+	gmfBlackBoxX,float,0x0000,,0x4
+	gmfBlackBoxY,float,0x0004,,0x4
+	gmfptGlyphOrigin,POINTFLOAT,0x0008,,0x8
+	gmfCellIncX,float,0x0010,,0x4
+	gmfCellIncY,float,0x0014,,0x4
+
+type,IMAGE_DATA_DIRECTORY,struct,0x8,untagged,
+	VirtualAddress,ImageBaseOffset32,0x0000,,0x4
+	Size,dword,0x0004,,0x4
+
+type,IMAGE_FILE_HEADER,struct,0x14,untagged,
+	Machine,word,0x0000,,0x2,332
+	NumberOfSections,word,0x0002,,0x2
+	TimeDateStamp,dword,0x0004,,0x4
+	PointerToSymbolTable,dword,0x0008,,0x4
+	NumberOfSymbols,dword,0x000C,,0x4
+	SizeOfOptionalHeader,word,0x0010,,0x2
+	Characteristics,word,0x0012,,0x2
+
+type,IMAGE_LOAD_CONFIG_DIRECTORY32,struct,0x48,untagged,
+	Size,dword,0x0000,,0x4
+	TimeDateStamp,dword,0x0004,,0x4
+	MajorVersion,word,0x0008,,0x2
+	MinorVersion,word,0x000A,,0x2
+	GlobalFlagsClear,dword,0x000C,,0x4
+	GlobalFlagsSet,dword,0x0010,,0x4
+	CriticalSectionDefaultTimeout,dword,0x0014,,0x4
+	DeCommitFreeBlockThreshold,dword,0x0018,,0x4
+	DeCommitTotalFreeThreshold,dword,0x001C,,0x4
+	LockPrefixTable,pointer32,0x0020,,0x4
+	MaximumAllocationSize,dword,0x0024,,0x4
+	VirtualMemoryThreshold,dword,0x0028,,0x4
+	ProcessHeapFlags,dword,0x002C,,0x4
+	ProcessAffinityMask,dword,0x0030,,0x4
+	CsdVersion,word,0x0034,,0x2
+	DependentLoadFlags,word,0x0036,,0x2
+	EditList,pointer32,0x0038,,0x4
+	SecurityCookie,pointer32,0x003C,,0x4
+	SEHandlerTable,pointer32,0x0040,,0x4
+	SEHandlerCount,dword,0x0044,,0x4
+
+type,IMAGE_NT_HEADERS32,struct,0xF8,untagged,
+	Signature,char,0x0000,4,0x4
+	FileHeader,IMAGE_FILE_HEADER,0x0004,,0x14
+	OptionalHeader,IMAGE_OPTIONAL_HEADER32,0x0018,,0xE0
+
+type,IMAGE_OPTIONAL_HEADER32,struct,0xE0,untagged,
+	Magic,word,0x0000,,0x2
+	MajorLinkerVersion,byte,0x0002,,0x1
+	MinorLinkerVersion,byte,0x0003,,0x1
+	SizeOfCode,dword,0x0004,,0x4
+	SizeOfInitializedData,dword,0x0008,,0x4
+	SizeOfUninitializedData,dword,0x000C,,0x4
+	AddressOfEntryPoint,ImageBaseOffset32,0x0010,,0x4
+	BaseOfCode,ImageBaseOffset32,0x0014,,0x4
+	BaseOfData,ImageBaseOffset32,0x0018,,0x4
+	ImageBase,pointer32,0x001C,,0x4
+	SectionAlignment,dword,0x0020,,0x4
+	FileAlignment,dword,0x0024,,0x4
+	MajorOperatingSystemVersion,word,0x0028,,0x2
+	MinorOperatingSystemVersion,word,0x002A,,0x2
+	MajorImageVersion,word,0x002C,,0x2
+	MinorImageVersion,word,0x002E,,0x2
+	MajorSubsystemVersion,word,0x0030,,0x2
+	MinorSubsystemVersion,word,0x0032,,0x2
+	Win32VersionValue,dword,0x0034,,0x4
+	SizeOfImage,dword,0x0038,,0x4
+	SizeOfHeaders,dword,0x003C,,0x4
+	CheckSum,dword,0x0040,,0x4
+	Subsystem,word,0x0044,,0x2
+	DllCharacteristics,word,0x0046,,0x2
+	SizeOfStackReserve,dword,0x0048,,0x4
+	SizeOfStackCommit,dword,0x004C,,0x4
+	SizeOfHeapReserve,dword,0x0050,,0x4
+	SizeOfHeapCommit,dword,0x0054,,0x4
+	LoaderFlags,dword,0x0058,,0x4
+	NumberOfRvaAndSizes,dword,0x005C,,0x4
+	DataDirectory,IMAGE_DATA_DIRECTORY,0x0060,16,0x80
+
+type,IMAGE_RESOURCE_DATA_ENTRY,struct,0x10,untagged,
+	OffsetToData,dword,0x0000,,0x4
+	Size,dword,0x0004,,0x4
+	CodePage,dword,0x0008,,0x4
+	Reserved,dword,0x000C,,0x4
+
+type,IMAGE_RESOURCE_DIRECTORY,struct,0x10,untagged,
+	Characteristics,dword,0x0000,,0x4
+	TimeDateStamp,dword,0x0004,,0x4
+	MajorVersion,word,0x0008,,0x2
+	MinorVersion,word,0x000A,,0x2
+	NumberOfNamedEntries,word,0x000C,,0x2
+	NumberOfIdEntries,word,0x000E,,0x2
+
+type,IMAGE_RESOURCE_DIRECTORY_ENTRY,struct,0x8,untagged,
+	NameUnion,IMAGE_RESOURCE_DIRECTORY_ENTRY_NameUnion,0x0000,,0x4
+	DirectoryUnion,IMAGE_RESOURCE_DIRECTORY_ENTRY_DirectoryUnion,0x0004,,0x4
+
+type,IMAGE_RESOURCE_DIRECTORY_ENTRY_DirectoryStruct,struct,0x4,untagged,
+	OffsetToDirectory,dword:31,0x0000,,0x4
+	DataIsDirectory,dword:1,0x0003,,0x1
+
+type,IMAGE_RESOURCE_DIRECTORY_ENTRY_DirectoryUnion,union,0x4,untagged,
+	OffsetToData,dword,0x0000,,0x4
+	IMAGE_RESOURCE_DIRECTORY_ENTRY_DirectoryStruct,IMAGE_RESOURCE_DIRECTORY_ENTRY_DirectoryStruct,0x0000,,0x4
+
+type,IMAGE_RESOURCE_DIRECTORY_ENTRY_NameStruct,struct,0x4,untagged,
+	NameOffset,dword:31,0x0000,,0x4
+	NameIsString,dword:1,0x0003,,0x1
+
+type,IMAGE_RESOURCE_DIRECTORY_ENTRY_NameUnion,union,0x4,untagged,
+	IMAGE_RESOURCE_DIRECTORY_ENTRY_NameStruct,IMAGE_RESOURCE_DIRECTORY_ENTRY_NameStruct,0x0000,,0x4
+	Name,dword,0x0000,,0x4
+	Id,word,0x0000,,0x2
+
+type,IMAGE_SECTION_HEADER,struct,0x28,untagged,
+	Name,char,0x0000,8,0x8
+	Misc,Misc,0x0008,,0x4
+	VirtualAddress,ImageBaseOffset32,0x000C,,0x4
+	SizeOfRawData,dword,0x0010,,0x4
+	PointerToRawData,dword,0x0014,,0x4
+	PointerToRelocations,dword,0x0018,,0x4
+	PointerToLinenumbers,dword,0x001C,,0x4
+	NumberOfRelocations,word,0x0020,,0x2
+	NumberOfLinenumbers,word,0x0022,,0x2
+	Characteristics,SectionFlags,0x0024,,0x4
+
+type,Misc,union,0x4,untagged,
+	PhysicalAddress,dword,0x0000,,0x4
+	VirtualSize,dword,0x0000,,0x4
+
+type,PMD,struct,0x1,untagged,,PlaceHolder Structure
+
+type,POINTFLOAT,struct,0x8,verified,0040a7c0,POINTFLOAT; the SDK layout (wingdi.h)
+	x,float,0x0000,,0x4
+	y,float,0x0004,,0x4
+
+type,TranslatorGuardRN,struct,0x1,untagged,,PlaceHolder Structure
+
+type,TypeDescriptor,struct,0x8,untagged,
+	pVFTable,void *,0x0000,,0x4
+	spare,void *,0x0004,,0x4
+	name,char,0x0008,0,0x0
+
+type,_Locimp,struct,0x1,untagged,,PlaceHolder Class Structure
+
+type,_Locinfo,struct,0x1,untagged,,PlaceHolder Structure
+
+type,_s_CatchableType,struct,0x1,untagged,,PlaceHolder Structure
+
+type,_s_FuncInfo,struct,0x1C,untagged,
+	magicNumber_and_bbtFlags,uint,0x0000,,0x4
+	maxState,__ehstate_t,0x0004,,0x4
+	pUnwindMap,UnwindMapEntry *,0x0008,,0x4
+	nTryBlocks,uint,0x000C,,0x4
+	pTryBlockMap,TryBlockMapEntry *,0x0010,,0x4
+	nIPMapEntries,uint,0x0014,,0x4
+	pIPToStateMap,void *,0x0018,,0x4
+
+type,_s_HandlerType,struct,0x10,untagged,
+	adjectives,uint,0x0000,,0x4
+	pType,TypeDescriptor *,0x0004,,0x4
+	dispCatchObj,ptrdiff_t,0x0008,,0x4
+	addressOfHandler,void *,0x000C,,0x4
+
+type,_s_ThrowInfo,struct,0x1,untagged,,PlaceHolder Structure
+
+type,_s_TryBlockMapEntry,struct,0x14,untagged,
+	tryLow,__ehstate_t,0x0000,,0x4
+	tryHigh,__ehstate_t,0x0004,,0x4
+	catchHigh,__ehstate_t,0x0008,,0x4
+	nCatches,int,0x000C,,0x4
+	pHandlerArray,HandlerType *,0x0010,,0x4
+
+type,_s_UnwindMapEntry,struct,0x8,untagged,
+	toState,__ehstate_t,0x0000,,0x4
+	action,action *,0x0004,,0x4
+
+type,basic_string<char;struct_std::char_traits<char>;class_std::allocator<char>_>,struct,0x1,untagged,,PlaceHolder Structure
+
+type,exception,struct,0x1,untagged,,PlaceHolder Class Structure
+
+type,facet,struct,0x1,untagged,,PlaceHolder Structure
+
+type,ios_base,struct,0x1,untagged,,PlaceHolder Class Structure
+
+type,locale,struct,0x1,untagged,,PlaceHolder Structure
+
+type,runtime_error,struct,0x1,untagged,,PlaceHolder Class Structure
+
+type,SectionFlags,enum,0x4,untagged,
+	IMAGE_SCN_TYPE_NO_PAD,0x8
+	IMAGE_SCN_RESERVED_0001,0x10
+	IMAGE_SCN_CNT_CODE,0x20
+	IMAGE_SCN_CNT_INITIALIZED_DATA,0x40
+	IMAGE_SCN_CNT_UNINITIALIZED_DATA,0x80
+	IMAGE_SCN_LNK_OTHER,0x100
+	IMAGE_SCN_LNK_INFO,0x200
+	IMAGE_SCN_RESERVED_0040,0x400
+	IMAGE_SCN_LNK_REMOVE,0x800
+	IMAGE_SCN_LNK_COMDAT,0x1000
+	IMAGE_SCN_GPREL,0x8000
+	IMAGE_SCN_MEM_16BIT,0x20000
+	IMAGE_SCN_MEM_PURGEABLE,0x20000
+	IMAGE_SCN_MEM_LOCKED,0x40000
+	IMAGE_SCN_MEM_PRELOAD,0x80000
+	IMAGE_SCN_ALIGN_1BYTES,0x100000
+	IMAGE_SCN_ALIGN_2BYTES,0x200000
+	IMAGE_SCN_ALIGN_4BYTES,0x300000
+	IMAGE_SCN_ALIGN_8BYTES,0x400000
+	IMAGE_SCN_ALIGN_16BYTES,0x500000
+	IMAGE_SCN_ALIGN_32BYTES,0x600000
+	IMAGE_SCN_ALIGN_64BYTES,0x700000
+	IMAGE_SCN_ALIGN_128BYTES,0x800000
+	IMAGE_SCN_ALIGN_256BYTES,0x900000
+	IMAGE_SCN_ALIGN_512BYTES,0xA00000
+	IMAGE_SCN_ALIGN_1024BYTES,0xB00000
+	IMAGE_SCN_ALIGN_2048BYTES,0xC00000
+	IMAGE_SCN_ALIGN_4096BYTES,0xD00000
+	IMAGE_SCN_ALIGN_8192BYTES,0xE00000
+	IMAGE_SCN_LNK_NRELOC_OVFL,0x1000000
+	IMAGE_SCN_MEM_DISCARDABLE,0x2000000
+	IMAGE_SCN_MEM_NOT_CACHED,0x4000000
+	IMAGE_SCN_MEM_NOT_PAGED,0x8000000
+	IMAGE_SCN_MEM_SHARED,0x10000000
+	IMAGE_SCN_MEM_EXECUTE,0x20000000
+	IMAGE_SCN_MEM_READ,0x40000000
+	IMAGE_SCN_MEM_WRITE,0x80000000
+
+type,_EXCEPTION_DISPOSITION,enum,0x4,untagged,
+
+type,event,enum,0x4,untagged,
+
+type,FuncInfo,typedef,0x1C,untagged,,-> _s_FuncInfo
+
+type,HandlerType,typedef,0x10,untagged,,-> _s_HandlerType
+
+type,TryBlockMapEntry,typedef,0x14,untagged,,-> _s_TryBlockMapEntry
+
+type,UnwindMapEntry,typedef,0x8,untagged,,-> _s_UnwindMapEntry
+
+type,ptrdiff_t,typedef,0x4,untagged,,-> int; Signed Integer (compiler-specific size)

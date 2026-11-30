@@ -1,0 +1,331 @@
+PCDEMOS ERYX                                               Analysis Note
+
+
+                   BEYOND THE WALLS OF ERYX - THE DEMO
+
+
+Abstract
+
+   The demo's own facts: the release, the file, its sections, the two
+   builds and how they differ, the libraries it links, and the data it
+   names. Read it before any effect note.
+
+   The sources are the release folder, the PE headers, the import
+   tables, a string scan and a byte comparison of the two exes. Which
+   scene loads which file, and how the scenes are sequenced, is
+   pending.
+
+Table of Contents
+
+   1. The release
+   2. The file
+   3. The two builds
+   4. Libraries
+   5. The data it names
+      5.1. Meshes
+      5.2. Textures
+      5.3. Music
+      5.4. Developer leftovers
+      5.5. What the release builds and never uses
+   6. Status
+   7. Open questions
+
+1.  The release
+
+   Beyond the walls of Eryx by ASD, 2007: the exe's own title string
+   is " = Beyond the walls of Eryx. ASD 2007 = " at 0x004448c4
+   [verified]. The music is "aMUSiC - Discordian Thoughts" [verified,
+   the file name].
+
+   +---------------------------------------------------+-------------------------------+
+   | Release content                                   | What                          |
+   +===================================================+===============================+
+   | ASD-Beyond the walls of Eryx.exe                  | the executable - the base     |
+   +---------------------------------------------------+-------------------------------+
+   | ASD-Beyond the walls of Eryx - older machines.exe | the same without multisample  |
+   |                                                   | (section 3)                   |
+   +---------------------------------------------------+-------------------------------+
+   | cg.dll cgGL.dll                                   | NVIDIA Cg 1.2 runtime         |
+   +---------------------------------------------------+-------------------------------+
+   | fmod.dll                                          | FMOD 3.73                     |
+   +---------------------------------------------------+-------------------------------+
+   | glut32.dll                                        | GLUT                          |
+   +---------------------------------------------------+-------------------------------+
+   | meshes/                                           | 23 .obj meshes                |
+   +---------------------------------------------------+-------------------------------+
+   | textures/                                         | 3 JPEGs, 1 BMP                |
+   +---------------------------------------------------+-------------------------------+
+   | music/                                            | one Ogg Vorbis file           |
+   +---------------------------------------------------+-------------------------------+
+
+   The DLL versions are their version resources [verified]. There is
+   no file_id.diz or .nfo in the folder.
+
+2.  The file
+
+   +------------------+------------------------------------------------+
+   | Field            | Value [verified, PE header]                    |
+   +==================+================================================+
+   | size             | 466,944 bytes                                  |
+   +------------------+------------------------------------------------+
+   | SHA-1            | d9a56f361a658cf30a719f163490115b4962dca4       |
+   +------------------+------------------------------------------------+
+   | timestamp        | 2007-06-30 09:51:11 UTC                        |
+   +------------------+------------------------------------------------+
+   | linker           | 7.10 (Visual Studio .NET 2003)                 |
+   +------------------+------------------------------------------------+
+   | image base       | 0x00400000                                     |
+   +------------------+------------------------------------------------+
+   | entry point      | 0x00435580                                     |
+   +------------------+------------------------------------------------+
+   | characteristics  | 0x010f - relocations stripped, 32-bit          |
+   +------------------+------------------------------------------------+
+   | DLL chars        | 0x0000 - no ASLR, no DEP flag                  |
+   +------------------+------------------------------------------------+
+
+   +--------+------------+-----------+-----------+-----------+
+   | Name   | Address    | VSize     | File off  | File size |
+   +========+============+===========+===========+===========+
+   | .text  | 0x00401000 | 0x042caf  | 0x001000  | 0x043000  |
+   +--------+------------+-----------+-----------+-----------+
+   | .rdata | 0x00444000 | 0x00ea5a  | 0x044000  | 0x00f000  |
+   +--------+------------+-----------+-----------+-----------+
+   | .data  | 0x00453000 | 0x23ce44  | 0x053000  | 0x006000  |
+   +--------+------------+-----------+-----------+-----------+
+   | .rsrc  | 0x00690000 | 0x018558  | 0x059000  | 0x019000  |
+   +--------+------------+-----------+-----------+-----------+
+
+   File offset equals address minus 0x00400000 in every section
+   [verified]. .data is 2.3 MB in memory over 24 KB of file: large
+   static arrays, zero at load [inferred].
+
+   The Ghidra database holds 1,493 functions in the exe [verified,
+   get_function_count]. The floating point is x87; the one SSE2 code is
+   the CRT's run-time-selected pow (subsystems/libraries.txt 1)
+   [verified].
+
+3.  The two builds
+
+   The older-machines build is the exe rebuilt six and a half minutes
+   later (timestamp 2007-06-30 09:57:40 UTC) with ONE function changed
+   [verified, byte comparison]:
+
+    SHA-1 227481e1f69f17de320ac890bd79e63b5e15b79e
+
+   The function is FUN_004010a0 (exe body 0x004010a0 - 0x00401231). It
+   fills a WGL pixel-format attribute list and calls a function pointer
+   with it twice [verified, disassembly]; the attribute constants make
+   the pointer wglChoosePixelFormatARB [inferred, the WGL_*_ARB values].
+
+   +-----------------------------+------------------+------------------+
+   | Attribute                   | exe              | older machines   |
+   +=============================+==================+==================+
+   | DRAW_TO_WINDOW, SUPPORT_GL  | TRUE             | TRUE             |
+   +-----------------------------+------------------+------------------+
+   | ACCELERATION                | FULL             | FULL             |
+   +-----------------------------+------------------+------------------+
+   | COLOR_BITS / ALPHA_BITS     | 32 / 8           | 32 / 8           |
+   +-----------------------------+------------------+------------------+
+   | DEPTH_BITS / STENCIL_BITS   | 24 / 8           | 24 / 8           |
+   +-----------------------------+------------------+------------------+
+   | DOUBLE_BUFFER               | TRUE             | TRUE             |
+   +-----------------------------+------------------+------------------+
+   | SAMPLE_BUFFERS_ARB (0x2041) | 1                | absent           |
+   +-----------------------------+------------------+------------------+
+   | SAMPLES_ARB (0x2042)        | 4, retry with 2  | absent           |
+   +-----------------------------+------------------+------------------+
+
+   So the exe asks for a 4x multisampled framebuffer and falls back to
+   2x if the driver refuses; the older-machines build asks for none.
+   The setup dialog has no anti-aliasing control, so the choice is
+   which exe is run (subsystems/framework.txt 2, 3).
+
+   Removing the two attribute pairs and the retry's store shortens the
+   function by 0x30 bytes. Every byte after it - in .text, .rdata and
+   .data - is either identical or an absolute or image-relative
+   reference that moved by exactly 0x30 [verified, every differing
+   byte accounted for]. The header differs only in the timestamp, the
+   entry point (0x00435550) and the code size. .rsrc is identical.
+
+   For analysis this means:
+
+   o Addresses after FUN_004010a0 in the older-machines build are the
+     exe's minus 0x30. Close enough to look right, and wrong.
+   o There is nothing else to learn from the second build. Work in the
+     exe (CLAUDE.md 2.2).
+
+4.  Libraries
+
+   +--------------+---------------------------------------------------+
+   | Import       | What it is used for                               |
+   +==============+===================================================+
+   | OPENGL32     | 57 functions - fixed-function GL 1.x: immediate   |
+   |              | mode, display lists, lights, materials,           |
+   |              | glCopyTexImage2D, wglUseFontOutlinesA             |
+   +--------------+---------------------------------------------------+
+   | GLU32        | gluPerspective, gluLookAt                         |
+   +--------------+---------------------------------------------------+
+   | glut32       | glutSolidCube, glutWireCube, glutSolidTorus       |
+   +--------------+---------------------------------------------------+
+   | cg, cgGL     | four Cg programs loaded from cgeffects/, which    |
+   |              | the release does not ship - subsystems/           |
+   |              | framework.txt 10                                  |
+   +--------------+---------------------------------------------------+
+   | fmod         | FSOUND 3.x: Init, Sample_Load, PlaySound,         |
+   |              | Get/SetCurrentPosition, GetCurrentLevels,         |
+   |              | DSP_GetFFTUnit, DSP_SetActive and four more       |
+   +--------------+---------------------------------------------------+
+   | USER32 GDI32 | window, setup dialog, display modes, clipboard    |
+   +--------------+---------------------------------------------------+
+   | KERNEL32     | the CRT, timing (QueryPerformanceCounter)         |
+   +--------------+---------------------------------------------------+
+
+   The import table is verified; the "used for" column is [inferred]
+   from the names. Beyond the imports:
+
+   o A static MSVC CRT and C++ standard library [inferred, RTTI type
+     descriptors for std:: classes, no msvcr*.dll import].
+   o An OpenGL extension loader: .rdata 0x00445cb4 onward holds a long
+     table of extension entry-point names, glBlendColorEXT through
+     glCopyColorSubTable [verified, strings]. Each entry point is a
+     lazy stub that calls wglGetProcAddress on first use and stores the
+     result over its own pointer (GLee_Lazy_glActiveTextureARB,
+     0x0041b4f0, pointer 0x004535f0) - GLee's pattern [inferred, no
+     name string survives].
+   o The setup dialog lists resolutions with aspect ratios - "%d x %d
+     (16:10)", "(16:9)", "(4:3)" at 0x004446c4 onward [verified,
+     strings].
+
+5.  The data it names
+
+   All paths are relative to the exe's folder [verified, strings].
+
+5.1.  Meshes
+
+   The exe names 19 meshes, each "meshes/NAME.obj", in one run of
+   strings from 0x00445228 to 0x0044537c [verified]:
+
+    computer  finalle  terminal  wall      entrance  roach     eryx
+    compressor bridge  xeria     twirl     enosi     dome      fish
+    vase      gate     tarkus1   light     cube2
+
+   Demo_Load (0x00415960) loads all 19, in the order cube2, light,
+   tarkus1, gate, vase, fish, dome, enosi, twirl, xeria, bridge,
+   compressor, eryx, roach, entrance, wall, terminal, finalle, computer
+   [verified, decompile].
+
+   The release has four more that no string names: bridge2.obj,
+   cube.obj, debris.obj, electron.obj [verified, string scan]. They
+   are not loaded [inferred - Demo_Load names its files as literals].
+
+   The format is Wavefront .obj text - docs/formats/ will hold what
+   the loader reads of it.
+
+5.2.  Textures
+
+   +----------------+--------------------+---------+
+   | String address | File               | Bytes   |
+   +================+====================+=========+
+   | 0x004451c4     | textures/map2.bmp  | 60,054  |
+   +----------------+--------------------+---------+
+   | 0x004451d8     | gradient13.jpg     | 850     |
+   +----------------+--------------------+---------+
+   | 0x004451f0     | stars.jpg          | 511,601 |
+   +----------------+--------------------+---------+
+   | 0x00445204     | blob41b.jpg        | 833     |
+   +----------------+--------------------+---------+
+
+   Every texture in the release is named [verified]. The JPEG decoder
+   is linked into the exe - subsystems/libraries.txt 2. map2.bmp is
+   the level map, not a texture (formats/map2.txt); stars.jpg tiles the
+   backdrop (effects/level.txt 6).
+
+5.3.  Music
+
+   "music//aMUSIC - Discordian Thoughts.ogg" at 0x004448f0 [verified];
+   the file is "aMUSiC - Discordian Thoughts.ogg", 3,769,628 bytes. The
+   case differs and Windows does not care. FMOD 3.73 decodes Ogg
+   Vorbis itself.
+
+5.4.  Developer leftovers
+
+   Strings for files the release does not have, from the authors'
+   machine [verified, strings]:
+
+    0x0044486c  c://logs//Breakpoing log 1.log
+    0x00444a7c  c://3dsjpglist.txt
+    0x004451b4  meshes/man.3ds
+    0x00444e38  meshes/alpha
+
+   Demo_Init opens 3dsjpglist.txt only if the byte at 0x0045a31c is
+   set, and the breakpoint log only if 0x0045a328 is; both are in the
+   zero-filled part of .data and no instruction writes either
+   [verified, xrefs], so neither path runs. man.3ds goes through
+   maybe_ProjTex_Setup to a 3DS loader, maybe_Mesh_Load3ds
+   (0x004102f0), and a full .3ds reader (Model3ds_LoadFile,
+   Model3ds_Parse) [verified]. With the file missing, fopen fails, the
+   reader returns at once and the loader goes on with no objects; the
+   demo runs [verified, the code; observed, every run].
+   The cgeffects/ programs Demo_Load names are also absent -
+   subsystems/framework.txt 10.
+
+   The middle mouse button copies the debug camera ("Cam :", "Pnt :")
+   to the clipboard [verified, WndProc] - an authoring aid.
+
+5.5.  What the release builds and never uses
+
+   The exe carries an engine larger than the demo: parts are built at
+   start-up and then never read, or tried against files the release
+   does not ship and abandoned. None of it reaches a frame [verified,
+   each entry's reference]:
+
+   +--------------------------------+--------------------------------+
+   | Part                           | Where                          |
+   +================================+================================+
+   | Cg programs, render targets,   | subsystems/framework.txt 10    |
+   | the depth copy                 |                                |
+   +--------------------------------+--------------------------------+
+   | the .3ds reader (man.3ds)      | 5.4; subsystems/libraries.txt 3|
+   +--------------------------------+--------------------------------+
+   | the pbuffer (but not the state | subsystems/framework.txt 9     |
+   | reset its creation makes), the |                                |
+   | scene schedule, the ripple and |                                |
+   | grid objects                   |                                |
+   +--------------------------------+--------------------------------+
+   | 2.2 MB of the shared context   | structs/ctx.txt 4              |
+   +--------------------------------+--------------------------------+
+   | the developer logs and asset   | 5.4                            |
+   | list                           |                                |
+   +--------------------------------+--------------------------------+
+   | the mouse, wheel and arrow     | subsystems/framework.txt 4     |
+   | keys; the FMOD levels and FFT  |                                |
+   +--------------------------------+--------------------------------+
+   | 533 of the 538 GL extensions   | subsystems/libraries.txt 4     |
+   +--------------------------------+--------------------------------+
+
+   The demo reads as an earlier production's engine with this demo
+   built into it [inferred].
+6.  Status
+
+   The framework is read and named - subsystems/framework.txt. The
+   imports carry their SDK prototypes (tools/ghidra/
+   eryx_import_protos.java). The scene is read to the level of its
+   passes and its 25 object kinds - effects/level.txt - with the mesh
+   format in formats/obj.txt and the level map in formats/map2.txt.
+   Every object draw is read (effects/level.txt 4). The shared context
+   is typed (structs/ctx.txt). Every function is named: the demo's by
+   tools/ghidra/eryx_names_*.java, the 575 library functions by
+   tools/ghidra/library_names.tsv, each tagged with its library
+   (subsystems/libraries.txt).
+
+   The original runs under the shim (src/shim/, tools/README-agent.txt):
+   without music, on a fixed clock, with frames, memory and hooks
+   reachable through tools/agentctl.py.
+
+   The port (src/eryx/, subsystems/port.txt) has its Win32 host, the
+   frame loop and the start of its fixed-function layer; it draws
+   nothing yet.
+
+7.  Open questions
+
+   o The scene list and its timing inside Demo_Render.

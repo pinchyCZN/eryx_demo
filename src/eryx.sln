@@ -1,0 +1,34 @@
+
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio 15
+VisualStudioVersion = 15.0.27428.2027
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "shim", "shim\shim.vcxproj", "{21CBC099-E85D-4D82-A603-32EDC41F4846}"
+EndProject
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "eryx", "eryx\eryx.vcxproj", "{DC24C597-D49B-4682-BE46-6DEFE788F138}"
+EndProject
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "gl1test", "gl1test\gl1test.vcxproj", "{79B8E031-6851-4F97-B52C-750034F24B76}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|x86 = Debug|x86
+		Release|x86 = Release|x86
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{21CBC099-E85D-4D82-A603-32EDC41F4846}.Debug|x86.ActiveCfg = Debug|Win32
+		{21CBC099-E85D-4D82-A603-32EDC41F4846}.Debug|x86.Build.0 = Debug|Win32
+		{21CBC099-E85D-4D82-A603-32EDC41F4846}.Release|x86.ActiveCfg = Release|Win32
+		{21CBC099-E85D-4D82-A603-32EDC41F4846}.Release|x86.Build.0 = Release|Win32
+		{DC24C597-D49B-4682-BE46-6DEFE788F138}.Debug|x86.ActiveCfg = Debug|Win32
+		{DC24C597-D49B-4682-BE46-6DEFE788F138}.Debug|x86.Build.0 = Debug|Win32
+		{DC24C597-D49B-4682-BE46-6DEFE788F138}.Release|x86.ActiveCfg = Release|Win32
+		{DC24C597-D49B-4682-BE46-6DEFE788F138}.Release|x86.Build.0 = Release|Win32
+		{79B8E031-6851-4F97-B52C-750034F24B76}.Debug|x86.ActiveCfg = Debug|Win32
+		{79B8E031-6851-4F97-B52C-750034F24B76}.Debug|x86.Build.0 = Debug|Win32
+		{79B8E031-6851-4F97-B52C-750034F24B76}.Release|x86.ActiveCfg = Release|Win32
+		{79B8E031-6851-4F97-B52C-750034F24B76}.Release|x86.Build.0 = Release|Win32
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+EndGlobal

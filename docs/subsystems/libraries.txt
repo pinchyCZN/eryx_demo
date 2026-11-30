@@ -1,0 +1,197 @@
+PCDEMOS ERYX                                               Analysis Note
+
+
+                     THE LIBRARIES LINKED INTO THE EXE
+
+
+Abstract
+
+   Of the exe's functions, about 1,110 are not the demo's own: the C++
+   standard library, the CRT, compiler exception funclets, a JPEG
+   decoder, a .3ds reader with its maths, and GL extension stubs. Each
+   carries a LIB_<GROUP> function tag in Ghidra and a name (maybe_
+   where the role is clear but not proven);
+   tools/ghidra/library_names.tsv is the table
+   and tools/ghidra/eryx_names_library.java applies it, except the
+   extension stubs, which tools/ghidra/eryx_glee_stubs.java owns. This note
+   says what each library is and where its entry points are, and
+   stops (CLAUDE.md 6).
+
+Table of Contents
+
+   1. The groups
+   2. The JPEG decoder
+   3. The .3ds reader
+   4. GL extension stubs
+   5. The C++ standard library
+   6. Open questions
+
+1.  The groups
+
+   +--------+-------+------------------------------------------------+
+   | Tag    | Funcs | What                                           |
+   +========+=======+================================================+
+   | STL    | 371   | MSVC 7.1's C++ library: iostreams, filebuf,    |
+   |        |       | locale facets, basic_string, std::vector for   |
+   |        |       | each element type                              |
+   +--------+-------+------------------------------------------------+
+   | CRT    | 68    | C runtime not named by Function ID             |
+   +--------+-------+------------------------------------------------+
+   | EH     | 10    | exception funclet helpers                      |
+   +--------+-------+------------------------------------------------+
+   | JPEG   | 56    | section 2                                      |
+   +--------+-------+------------------------------------------------+
+   | 3DS    | 59    | section 3                                      |
+   +--------+-------+------------------------------------------------+
+   | MATH   | 7     | 4 x 4 double matrices and a Vec3 normalise,    |
+   |        |       | used by the .3ds reader and Vec4_RotateEuler   |
+   +--------+-------+------------------------------------------------+
+   | GLEXT  | 538   | section 4                                      |
+   +--------+-------+------------------------------------------------+
+
+   Counts are the table's and the stub script's [verified]. About 12 KB
+   of library code is left undisassembled because nothing but a table
+   reaches it: per-function exception handlers (mov eax, funcinfo; jmp
+   ___CxxFrameHandler, 0x00442830 on), STL virtual methods reached only
+   through vtables, the CRT's FDIV workaround (0x0043bd97) and locale
+   clean-up. The other gaps are switch jump tables, which are data. None
+   of it is the demo's [verified, a scan of every gap].
+
+   Library element types are named
+   by class where the stride shows one (std_vector_Mesh3ds_Insert_n)
+   and by byte size where it does not (std_fill_E12). The linker folded
+   identical bodies, so one function often serves several types.
+
+   Nine functions named <parent>_part (std_istream_Ipfx_part, ...) are
+   not separate functions: each is the code after an MSVC in-function
+   catch block, which resumes through "mov eax, continuation; ret" and
+   reaches the rest of its parent by a jmp. Ghidra's Shared Return
+   Calls analyzer turns that jmp into a tail call and recreates the
+   fragment whenever the area is re-analysed, so they stay split and
+   named. Read the parent and its _part together.
+
+   The CRT carries an SSE2 pow beside the x87 one: _CIpow branches to
+   __CIpow_pentium4 (0x00435d90) when the CPU has SSE2 [verified,
+   movlpd and pextrw at 0x00435da9]. The x87 _CIacos (0x004353c0) and
+   _CIasin (0x00435490) are linked and never called.
+
+   THE CRT'S _free WAS MIS-MARKED NO-RETURN by auto-analysis, which
+   cut every caller's decompile at its first free(): 307 calls in 177
+   functions had their fall-through left undisassembled.
+   tools/ghidra/eryx_fix_noreturn.java repaired them [verified]
+   (CLAUDE.md 6.2).
+
+2.  The JPEG decoder
+
+   0x0041f7f0 - 0x00424480: a C++ baseline and progressive JPEG decoder
+   with integer and MMX IDCTs, setjmp error handling and 4-byte output
+   pixels: Rich Geldreich's jpgd [inferred from its shape: a 0xe66c-byte
+   jpeg_decoder object, a stream class with a virtual read(buf, n,
+   &eof), negative error codes; no name string survives. Observed: jpgd
+   with this copy's MMX path decodes the release's JPEGs exactly as it
+   does].
+
+   +------------+-----------------+----------------------------------+
+   | Address    | Name            | Does                             |
+   +============+=================+==================================+
+   | 0x00424430 | Jpeg_Construct  | (stream, use_mmx): reads the     |
+   |            |                 | headers; width and height are    |
+   |            |                 | its first two fields, the error  |
+   |            |                 | code at +0xe620                  |
+   +------------+-----------------+----------------------------------+
+   | 0x00424480 | Jpeg_Begin      | starts the decode; -1 on error   |
+   +------------+-----------------+----------------------------------+
+   | 0x00423e30 | Jpeg_Decode     | one scanline, 4 bytes a pixel    |
+   +------------+-----------------+----------------------------------+
+   | 0x0040a490 | maybe_JpegFile- | the demo's stream: fread         |
+   |            | Stream_Read     |                                  |
+   +------------+-----------------+----------------------------------+
+
+   The MMX check (0x00402180) always says yes. Tex_LoadJpeg,
+   maybe_Tex_LoadJpegAlpha and maybe_Tex_LoadJpegNormalMap use it and
+   keep 3 bytes of each pixel. Current jpgd with this copy's MMX IDCT
+   and quantisation scaling put back decodes the release's three JPEGs
+   byte for byte as the exe does (subsystems/port.txt 4).
+
+3.  The .3ds reader
+
+   0x004244e0 - 0x00431000: a C++ reader for 3D Studio files.
+   Model3ds (vtable 0x00448980, 300 bytes) holds the file in memory and
+   a scene of cameras (0x48 bytes), lights (0x58), materials (0x6e4),
+   meshes (0xf0) and keyframer nodes (0x54, three key tracks each)
+   [verified, constructors and vtables].
+
+   +--------------------------+-------------------------------------+
+   | Chunk                    | Reader                              |
+   +==========================+=====================================+
+   | 0x4d4d main, 0x3d3d edit | Model3ds_Parse 0x00430050           |
+   +--------------------------+-------------------------------------+
+   | 0xafff material          | 0x0042d450                          |
+   +--------------------------+-------------------------------------+
+   | 0x4100 tri-object        | 0x0042f830 (0x4110 points, 0x4140   |
+   |                          | UVs, 0x4160 matrix)                 |
+   +--------------------------+-------------------------------------+
+   | 0x4120 faces             | 0x0042a360 (0x4130 groups, 0x4150   |
+   |                          | smoothing)                          |
+   +--------------------------+-------------------------------------+
+   | 0x4600 light             | 0x0042cc10                          |
+   +--------------------------+-------------------------------------+
+   | 0x4700 camera            | 0x0042d000                          |
+   +--------------------------+-------------------------------------+
+   | 0xb002 keyframer node    | 0x0042a7b0                          |
+   +--------------------------+-------------------------------------+
+
+   After parsing it computes vertex normals by smoothing group and
+   per-face tangents from the UVs.
+
+   The key-header reader (maybe_Model3ds_ReadKeyHeader, 0x00424c30)
+   tests the spline flags at bits 15 - 11 (0x8000 ... 0x0800); the
+   format keeps tension, continuity, bias, ease-to and ease-from at bits
+   0 - 4 [verified, the TEST DH instructions]. A file whose keys carry
+   any of them would be read misaligned.
+
+   The release asks it for one file,
+   meshes/man.3ds, which is absent (overview.txt 5.4), so none of it
+   runs past the failed fopen [verified, the code].
+
+4.  GL extension stubs
+
+   0x0041b290 - 0x0041f7f0 holds 538 lazy stubs, one per extension
+   entry point, each GLee_Lazy_<name>. Each entry point is a pointer,
+   g_pfn_<name>, that starts out holding its stub's address; on first
+   call the stub asks wglGetProcAddress, stores the result over the
+   pointer and jumps to it, or returns doing nothing if the driver
+   lacks it - GLee's pattern [inferred].
+
+   The demo calls five of the 538 [verified, every reference to every
+   pointer]:
+
+   +----------------------------------+---------------------------+
+   | Pointer                          | Read by                   |
+   +==================================+===========================+
+   | g_pfn_glActiveTextureARB         | maybe_ProjTex_Setup       |
+   +----------------------------------+---------------------------+
+   | g_pfn_wglChoosePixelFormatARB    | Pbuffer_Create            |
+   +----------------------------------+---------------------------+
+   | g_pfn_wglCreatePbufferARB        | Pbuffer_Create            |
+   +----------------------------------+---------------------------+
+   | g_pfn_wglGetPbufferDCARB         | Pbuffer_Create            |
+   +----------------------------------+---------------------------+
+   | g_pfn_wglSwapIntervalEXT         | Demo_Init                 |
+   +----------------------------------+---------------------------+
+
+   GL_InitMultisample fetches its own wglChoosePixelFormatARB rather
+   than use the loader's. A port needs multitexture and nothing else
+   from this table.
+
+5.  The C++ standard library
+
+   iostreams carry the developer paths (Dev_*, maybe_Dev_WriteAssetList)
+   and Mesh_LoadObj's tokenizer; std::string the asset names;
+   std::vector the meshes, the texture registry at 0x0068c608 and the
+   .3ds scene. Nothing here is the demo's; a port replaces it with
+   whatever its own code needs.
+
+6.  Open questions
+
+   o The jpgd version: which 2007-era release this copy is.

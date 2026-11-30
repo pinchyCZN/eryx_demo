@@ -1,0 +1,583 @@
+# Owner and name of every function that is not the demo's own code
+# (and of four demo functions found while sorting them). Applied by
+# tools/ghidra/eryx_names_library.java. ADDR GROUP NAME EVIDENCE,
+# tab-separated; GROUP STL CRT EH JPEG 3DS MATH GLEXT DEMO.
+00401240	STL	std_sqrt_float	returns SQRT(float); <cmath> float overload, called by 0040f6b0
+00401640	STL	std_string_erase	basic_string erase(pos,n): memmove, SSO cap 0xf at +0x18, size +0x14
+004016c0	STL	std_string_Tidy	basic_string _Tidy(bool,size): copies heap buffer back to SSO and frees
+00401720	STL	std_string_Copy	basic_string _Copy grow: cap OR 0xf, operator_new(n+1)
+004017be	STL	std_string_Copy_part	code after an in-function catch block of std_string_Copy 00401720 (body ends 00401792); unaff EBP/ESI, copies and frees old buf
+004018b0	STL	std_logic_error_deleting_dtor	logic_error dtor 00401bb0 then free if flag&1
+004018d0	STL	std_string_assign_substr	assign(const string&,pos,n); throws via 0043f9cc/0043fa24
+004019c0	STL	std_vector_Vec4_Ufill	calls std_uninitialized_fill_n_Vec4, returns p+n*0x10
+00401ae0	STL	std_string_copy_ctor	init SSO (0xf) then 004018d0(src,0,npos)
+00401b10	STL	std_string_ctor_cstr	init SSO, strlen, std_string_assign
+00401b50	STL	std_logic_error_ctor	exception::exception, vtable 0044d4d0, string member; base of length_error/out_of_range throwers
+00401bb0	STL	std_logic_error_dtor	resets vtable 0044d4d0, frees string, calls exception dtor
+00401bf0	STL	std_vector_Xlen	throws length_error("vector<T> too long")
+00401c60	STL	std_logic_error_copy_ctor	exception copy ctor + string copy, vtable 0044d4d0
+004020f0	STL	std_locale_id_get	locale::id operator size_t: lazily ++ global id counter 0068e8b8
+00402110	STL	std_locale_facet_Incref	++refcount at +4 unless -1
+00402120	STL	std_locale_facet_Decref	--refcount at +4, returns this when zero
+00402140	STL	std_locale_dtor	if (_Ptr) delete _Ptr->_Decref(); same code inlined after every getloc temp; 16 Unwind callers
+00402180	JPEG	maybe_Jpeg_MmxSupported	mov al,1; ret - always true; only caller Jpeg_Init 00423240 sets use_mmx flag +0xe61d from it
+004021a0	STL	std_ios_base_getloc	locale at +0x24 of the ios_base (std_basic_streambuf_getloc 0x00402680 reads +0x38)
+004021d0	STL	std_ios_base_deleting_dtor	std_ios_base_dtor then free if flag&1
+004023b0	3DS	Model3ds_ElementCtor	ctor passed to eh vector constructor iterator for g_ctx+0x1e823c (1000 x 0x12c), dtor Model3ds_Destruct 004023c0
+004023d0	EH	maybe_eh_Ripple_FreeGrids	frees [+4] and [+0] of demo+0x9f0 (maybe_Ripple object); Unwind@00442d66 of Demo_Construct
+00402620	STL	std_ostream_dtor	~basic_ostream: restores ostream vftable 00444518 in the vbase; Unwind callers
+00402630	STL	std_basic_ios_dtor	sets basic_ios vftable 0044451c then std_ios_base_dtor
+00402640	STL	std_vector_TexInfo_size	(last-first)/0x2c; caller std_vector_TexInfo_Insert_n
+00402660	STL	std_basic_ios_deleting_dtor	std_basic_ios_dtor then free if flag&1
+00402680	STL	std_basic_streambuf_getloc	returns *_Plocale (+0x38 of streambuf) with Incref; NOTE 004021a0 reads +0x24 and is really ios_base::getloc
+004026b0	STL	std_ctype_char_ctor	vtable 00444520, _Locinfo("C"), _Getctype
+004027b0	STL	std_ctype_char_do_tolower_range	__Tolower over [first,last)
+00402800	STL	std_ctype_char_do_toupper_range	__Toupper over [first,last)
+004028b0	STL	std_ctype_char_Getcat	operator_new(0x18) + ctype ctor
+00402920	STL	std_ctype_char_deleting_dtor	over 00402940
+00402940	STL	std_ctype_char_dtor	vtable 00444520, frees table, base vtable 0044d520
+00402980	STL	std_streambuf_dtor	vtable 00444548, releases locale at +0x38
+004029f0	STL	std_streambuf_uflow	underflow (slot +0x10) then *_Gninc
+00402a10	STL	std_streambuf_Gninc	--count, ++next
+00402c00	STL	std_streambuf_deleting_dtor	vtable 00444548
+00402c50	STL	std_streambuf_Init	sets the six get/put pointer slots
+00402cb0	STL	std_use_facet_ctype_char	_Getfacet/_Register, "bad cast"
+00402d40	STL	std_num_put_char_ctor	vftable 00444588 (num_put do_put slots), _Locinfo("C") + _Getcvt into +8; caller std_num_put_char_Getcat
+00402dc0	STL	std_codecvt_char_ctor	vftable 004445ac, _Locinfo("C"); caller std_codecvt_char_Getcat
+00402e80	STL	std_locale_facet_dtor	sets vtable 0044d520 (facet base)
+00402e90	STL	std_uninitialized_copy_pair	copy-constructs 8-byte elements; caller std_vector_pair_Insert_n
+00403870	STL	std_ostream_flush	rdbuf()->pubsync (slot +0x2c), setstate(badbit) on -1
+004038c0	STL	std_basic_ios_widen	use_facet ctype<char>, slot +0x18 (do_widen); called with 0x20 from fstream ctor 004082a0
+00403950	STL	std_num_put_char_Getcat	operator_new(0x10) + 00402d40
+004039c0	STL	std_codecvt_char_Getcat	operator_new(8) + 00402dc0
+00403a30	STL	std_string_Tidy_init	size=0, cap=0xf, buf[0]=0
+00403aa0	STL	std_filebuf_sync	overflow(eof) via slot +4 then fflush(FILE at +0x58)
+00403ad0	STL	std_filebuf_pbackfail	putback into buffer, else ungetc on FILE +0x58
+00403b70	STL	std_streambuf_Gndec	++count, --next
+00403b90	STL	std_streambuf_underflow_default	returns *gptr or uflow (slot +0x14) then pbackfail (slot +8)
+00403be0	STL	std_filebuf_Init	codecvt always_noconv check, _Init streambuf pointers, operator_new(0x1c)
+00403c50	STL	std_ostream_sentry_dtor	!uncaught_exception && unitbuf -> flush; called by 6 Unwind funclets
+00403c80	STL	std_ostream_insert_cstr	operator<<(ostream&,const char*): strlen, width/fill padding; caller Demo_Init path 00407490
+00403e4e	STL	std_ostream_insert_cstr_part	code after an in-function catch block of std_ostream_insert_cstr 00403c80: setstate, sentry dtor (osfx)
+00403ef0	STL	std_ostream_insert_string	operator<<(ostream&,const string&): size at +0x14, width padding
+004040ed	STL	std_ostream_insert_string_part	code after an in-function catch block of std_ostream_insert_string 00403ef0: setstate, sentry dtor (osfx)
+00404190	STL	std_use_facet_num_put_char	_Getfacet/_Register, cache 0068c5f4, "bad cast"
+00404220	STL	std_use_facet_codecvt_char	_Getfacet/_Register, cache 0068c5f8; caller filebuf open 00404bc0
+004044f0	STL	std_ostream_insert_long	sentry, num_put vtable +0x1c = do_put(long) (int overload compiles the same)
+00404670	STL	std_ostream_insert_ulong	sentry, num_put vtable +0x18 = do_put(unsigned long)
+004047f0	STL	std_ostream_insert_double	ostream numeric inserter with 8-byte arg, num_put slot +0xc; caller maybe_Mesh_Load3ds
+00404980	STL	std_ostream_put	thiscall ostream, byte arg, sputc inline (pnext/pcount) or overflow slot +4, no width padding
+00404a66	STL	std_ostream_put_part	code after an in-function catch block of std_ostream_put 00404980 (setstate badbit, osfx)
+00404af0	STL	std_string_append_n_ch	append(n,ch): _Copy grow, fill
+00404bc0	STL	std_filebuf_open	_Fiopen(name,mode,prot), use_facet codecvt, _Init; callers Demo_Init, Mesh_LoadObj
+00404cd0	STL	std_string_append_substr	append(const string&,pos,n)
+00404dc0	STL	std_string_append_ptr_n	append(const char*,n), handles aliasing into own buffer
+00404ed0	STL	std_string_assign_n_ch	assign(n,ch)
+00404f90	STL	std_filebuf_uflow	buffer read else getc/ungetc through codecvt
+00405150	STL	std_filebuf_Endwrite	unshift through codecvt, fwrite; callers seekoff/seekpos/close
+004052a0	STL	std_num_put_char_do_put_bool	boolalpha path uses numpunct truename/falsename (004055a0/004055c0), _Rep fill
+004054c0	STL	std_ostreambuf_iterator_assign	sputc on the streambuf, sets failed flag on eof
+00405520	STL	std_num_put_char_Rep	writes a fill char n times through ostreambuf_iterator
+004055a0	STL	std_numpunct_char_truename	virtual slot +0x10 into string
+004055c0	STL	std_numpunct_char_falsename	virtual slot +0x14 into string
+004055e0	STL	std_use_facet_numpunct_char	_Getfacet/_Register, cache 0068c5fc, "bad cast"
+00405670	STL	std_numpunct_char_Getcat	operator_new(0x18), _Locinfo, 004057e0
+00405740	STL	std_numpunct_char_deleting_dtor	over 00405760
+00405760	STL	std_numpunct_char_dtor	vtable 00444718, _Tidy, base vtable 0044d520
+004057b0	STL	std_numpunct_char_Tidy	frees grouping at +8; also from Catch@004058a6
+004057e0	STL	std_numpunct_char_Init	_Getlconv, "false"/"true" via _Maklocstr
+004058c0	STL	std_Maklocstr	strlen + operator_new copy
+00405910	STL	std_Destroy_range_string	walks 0x1c-byte strings freeing heap buffers; caller 00408570
+00405950	STL	std_string_ctor_cstr_2	strlen + std_string_assign; callers WndProc, _Init, _Locinfo
+00405980	STL	std_string_append_cstr	strlen + append(ptr,n) 00404dc0; caller WndProc
+004059b0	STL	std_vector_Tidy	free(+4) and zero first/last/end; 41 callers, mostly Catch@ and Unwind@ funclets
+004059e0	STL	std_filebuf_overflow	codecvt out, fputc/fwrite to FILE +0x58
+00405be0	STL	std_filebuf_seekoff	_Endwrite, fseek/fgetpos
+00405d20	STL	std_filebuf_seekpos	_Endwrite, fsetpos/fseek
+00405e30	STL	std_filebuf_close	_Endwrite then fclose (00434481), reset state
+00405e90	STL	std_num_put_char_do_put_long	_Ifmt "ld", sprintf, _Iput
+00405f10	STL	std_num_put_char_Ifmt	builds "%" + flags + length + conv from ios flags
+00405fb0	STL	std_num_put_char_Iput	grouping, padding, ostreambuf_iterator writes
+00406240	STL	std_num_put_char_Putgrouped	memchr for ',' splitting, writes through ostreambuf_iterator
+004062f0	STL	std_numpunct_char_grouping	virtual slot +0xc into string
+00406310	STL	std_num_put_char_do_put_ulong	_Ifmt "lu"
+00406390	STL	std_num_put_char_do_put_int64	_Ifmt "Ld"
+00406410	STL	std_num_put_char_do_put_uint64	_Ifmt "Lu"
+00406490	STL	std_num_put_char_do_put_double	exponent scaling by 1e10 constants, _Ffmt, _Fput
+00406600	STL	std_num_put_char_Ffmt	builds "%" + '+' '#' + 'L' + conv from ios flags; caller do_put_double
+00406670	STL	std_num_put_char_Fput	decimal point/grouping handling, padding; callers do_put_double/long_double
+00406c00	STL	std_string_insert_n_ch	insert(pos,n,ch); caller _Fput
+00406d20	STL	std_num_put_char_do_put_long_double	same shape as do_put_double
+00406ed0	STL	std_num_put_char_do_put_ptr	sprintf "%p", _Iput
+00406f30	STL	std_vector_Xlen_2	throws length_error "vector<T> too long"; callers vector _Buy/_Insert_n incl. 3DS band
+004070d0	EH	eh_Demo_Sub14990_TidyVec44	frees and zeroes vector at +0x44 of demo+0x14990; Unwind@00442e0a of Demo_Construct
+00407100	STL	std_filebuf_dtor	vtable 00444690, close if open (+0x54 flag), streambuf dtor
+004071d0	STL	std_filebuf_deleting_dtor	over 00407100
+004071f0	STL	std_vector_Buy_4	vector of 4-byte elements: _Buy(n), cap check 0x3fffffff
+00407240	STL	std_vector_pair_Insert_n	vector of 8-byte elements _Insert_n; caller Setup_EnumDisplayModes (mode list)
+004082a0	STL	std_ofstream_ctor	one vbtable 00444810, ostream vftable then 0044480c, ios _Init, filebuf; caller Ctx_Construct
+004083c0	STL	std_ofstream_dtor	vftable 0044480c, filebuf dtor, then ostream vftable 00444518; caller Ctx_Destruct
+00408420	STL	std_ofstream_vbase_dtor	std_ofstream_dtor + std_basic_ios_dtor (compiler vbase destructor); Unwind callers
+00408480	STL	std_vector_ctor	zeroes first/last/end at +4/+8/+0xc; folded for any vector type
+00408570	STL	std_vector_string_Tidy	std_Destroy_range_string then free; Unwind@00442d82/d90 of Demo_Construct
+00409440	STL	std_Destroy_range_FaceVec	std_vector_Tidy on each 0x10-byte vector<Eryx_Face>; Catch blocks of 00410ab0
+00409470	STL	std_vector_Spline_Tidy	Spline_Destruct over 0x4c-byte elements, free, zero; 6 Unwind callers
+004094d0	STL	std_vector_FaceVec_Tidy	std_vector_Tidy over 0x10-byte vectors, free, zero; 18 Unwind callers (folded across vector<vector<T>>)
+0040a490	JPEG	maybe_JpegFileStream_Read	vtable 00444c88 slot 1: fread(buf,1,n,FILE at +4), sets eof flag; stream object built in Tex_LoadJpeg
+0040a520	JPEG	maybe_JpegFileStream_Destruct	vtable 00444c88 -> base 00444c78, fclose FILE at +4
+0040b0c0	STL	std_istream_dtor	~basic_istream: restores istream vftable 00444d54 in the vbase; Unwind@0044306c
+0040b0d0	STL	std_iostream_dtor	~basic_iostream: iostream vftable 00444d58, then ostream 00444518 and istream 00444d54 subobjects
+0040b110	STL	std_fill_Face	assigns one 64-byte value over [first,last); caller std_vector_Face_Insert_n
+0040b1a0	STL	std_copy_backward_Face	64-byte elements backward; caller std_vector_Face_Insert_n
+0040b1d0	STL	std_num_get_char_ctor	vtable 00444d70, _Locinfo("C"); via _Getcat 0040b4f0
+0040b250	STL	std_num_get_char_deleting_dtor	facet dtor then free; slot 0 of num_get 00444d70 and num_put 00444588 vftables (folded)
+0040b270	STL	std_copy_Face	64-byte elements forward; caller std_vector_Face_assign
+0040b2a0	STL	std_uninitialized_copy_Face	64-byte copy-construct with null check; callers Face Insert_n/copy_ctor/assign
+0040b2d0	STL	std_streambuf_sbumpc	*gptr++ else uflow (slot +0x14)
+0040b340	STL	std_istream_Ipfx	sentry prefix: tie flush, skipws via ctype; callers istream extractors
+0040b48e	STL	std_istream_Ipfx_part	code after an in-function catch block of std_istream_Ipfx 0040b340 (setstate failbit)
+0040b4f0	STL	std_num_get_char_Getcat	operator_new(0x10) + 0040b1d0
+0040b560	STL	std_uninitialized_fill_n_Face	n copies of a 64-byte value; callers std_vector_Face_Ufill, Insert_n, Mesh_LoadObj
+0040b590	STL	std_istream_extract_char	cdecl operator>>(istream&,char&): Ipfx, sbumpc inline or uflow slot +0x14; caller Mesh_LoadObj
+0040b63f	STL	std_istream_extract_char_part	code after an in-function catch block of std_istream_extract_char 0040b590 (setstate)
+0040b680	STL	std_use_facet_num_get_char	_Getfacet/_Register, cache 0068c618, "bad cast"
+0040b710	STL	std_vector_Face_Ucopy	forwarder to std_uninitialized_copy_Face
+0040b730	STL	std_string_Tidy_true	free heap buffer if cap>0xf, reset SSO; 50 callers, most Unwind@
+0040bd80	STL	std_istream_extract_int	operator>>(int&): num_get vtable +0x20 = do_get(long), then INT range check; caller Mesh_LoadObj
+0040be7a	STL	std_istream_extract_int_part	code after an in-function catch block of std_istream_extract_int 0040bd80 (range check, setstate)
+0040bef0	STL	std_istream_extract_float	operator>>(float&): num_get vtable +0x10 = do_get_float; caller Mesh_LoadObj
+0040bfe7	STL	std_istream_extract_float_part	code after an in-function catch block of std_istream_extract_float 0040bef0 (setstate)
+0040c030	STL	std_vector_Face_Ufill	std_uninitialized_fill_n_Face, returns p+n*0x40
+0040c060	STL	std_iostream_ctor	istream vftable 00444d54 at +0, ostream subobject at +8 (00444518), ios _Init, then iostream 00444d58; called by 0040e160
+0040c130	STL	std_istream_extract_string	operator>>(istream&,string&): erase, skip until ctype space (mask 0x48); caller Mesh_LoadObj
+0040c27e	STL	std_istream_extract_string_part	code after an in-function catch block of std_istream_extract_string 0040c130 (width(0), setstate)
+0040c2d0	STL	std_Construct_TexInfo	placement copy of one 0x2c record: string assign + 4 dwords at +0x1c..+0x28
+0040c470	STL	std_num_get_char_do_get_bool	bool& out; boolalpha via numpunct names and _Getloctxt 0040cbc0
+0040c6f0	STL	std_istreambuf_iterator_equal	both ends at eof comparison, _Peek 0040c730
+0040c730	STL	std_istreambuf_iterator_Peek	sgetc via underflow slot +0x10
+0040c780	STL	std_num_get_char_Getifld	integer field parse, "0123456789abcdefABCDEF", grouping
+0040cb60	STL	std_istreambuf_iterator_Inc	sbumpc via uflow slot +0x14
+0040cbc0	STL	std_num_get_Getloctxt	matches input against truename/falsename; caller do_get_bool
+0040cda0	STL	std_num_get_char_do_get_ushort	_Getifld + strtoul, ushort* out
+0040ced0	STL	std_num_get_char_do_get_uint	_Getifld + strtoul, uint* out
+0040d000	STL	std_num_get_char_do_get_long	_Getifld + strtol
+0040d120	STL	std_num_get_char_do_get_ulong	_Getifld + strtoul
+0040d240	STL	std_num_get_char_do_get_int64	_Getifld + _strtoi64
+0040d360	STL	std_num_get_char_do_get_uint64	_Getifld + _strtoui64
+0040d480	STL	std_num_get_char_do_get_float	_Getffld + _Stof, float* out
+0040d5a0	STL	std_num_get_char_Getffld	float field parse; callers do_get float/double/long double
+0040dca0	STL	std_num_get_char_do_get_double	_Getffld + _Stod
+0040ddc0	STL	std_num_get_char_do_get_long_double	_Getffld, double* out (long double == double on MSVC)
+0040dee0	STL	std_num_get_char_do_get_ptr	_Getifld + strtoul, void*& out
+0040e000	STL	std_vector_Xlen_3	throws length_error "vector<T> too long"
+0040e070	STL	std_copy_backward_TexInfo	0x2c-byte records backward (string assign + 4 dwords); caller std_vector_TexInfo_Insert_n
+0040e0c0	STL	std_uninitialized_copy_TexInfo	std_Construct_TexInfo over a range, 0x2c stride
+0040e160	STL	std_fstream_ctor	two vbtables 00444de4/00444ddc, std_iostream_ctor, vftable 00444dd8, filebuf; caller Mesh_LoadObj
+0040e240	STL	std_fstream_dtor	vftable 00444dd8, filebuf dtor, then ~basic_iostream inline; caller Mesh_LoadObj
+0040e2d0	STL	std_vector_Face_Buy	allocate n*0x40, cap check 0x3ffffff -> std_vector_Xlen_3
+0040e320	STL	std_vector_Face_Insert_n	_Insert_n(pos,n,val) on 64-byte elements, growth 1.5x; caller Mesh_LoadObj
+0040e570	STL	std_vector_Face_copy_ctor	vector<Eryx_Face>(const&): Buy + uninitialized copy
+0040e630	STL	std_fill_TexInfo	assign one 0x2c record over [first,last)
+0040e680	STL	std_vector_Face_assign	vector<Eryx_Face>::operator=: copy / Buy / Ucopy paths
+0040e7d0	STL	std_uninitialized_fill_n_TexInfo	n x std_Construct_TexInfo, 0x2c stride
+0040ec30	STL	std_fstream_vbase_dtor	std_fstream_dtor + std_basic_ios_dtor (compiler vbase destructor); Unwind@00443368
+0040ec80	STL	std_copy_backward_FaceVec	0x10-stride backward with std_vector_Face_assign; caller std_vector_FaceVec_Insert_n
+0040ecc0	STL	std_vector_TexInfo_Ufill	std_uninitialized_fill_n_TexInfo, returns p+n*0x2c
+0040ecf0	STL	std_Destroy_range_TexInfo	std_string_Tidy_true per 0x2c record; Catch blocks of std_vector_TexInfo_Insert_n
+0040ed20	STL	std_vector_TexInfo_Insert_n	_Insert_n on 0x2c records, max 0x5d1745d; caller std_vector_TexInfo_insert
+0040f070	STL	std_fill_FaceVec	std_vector_Face_assign over 0x10-stride range
+0040f0a0	STL	std_uninitialized_copy_FaceVec	std_vector_Face_copy_ctor over 0x10-stride range
+0040f140	STL	std_vector_TexInfo_insert	insert(pos,val) via _Insert_n(pos,1,val), returns iterator; caller std_vector_TexInfo_push_back
+0040f200	STL	std_uninitialized_fill_n_FaceVec	n x std_vector_Face_copy_ctor; callers Mesh_LoadObj, std_uninitialized_fill_n_16
+0040f2a0	STL	std_vector_TexInfo_push_back	push_back on the texture registry vector at 0x0068c608 (0x2c-byte elements: name, slot, w, h)
+004102c0	STL	std_uninitialized_fill_n_16	16-byte elements with a non-trivial copy (0x0040e570); Mesh_LoadObj
+00410ab0	STL	std_vector_FaceVec_Insert_n	vector<vector<Eryx_Face>>::_Insert_n, 0x10 stride, max 0xfffffff; caller Mesh_LoadObj
+00419c90	STL	std_fill_u32	std::fill over 4-byte elements
+00419cb0	STL	std_copy_u32	memmove copy, returns the destination end
+00419ce0	STL	std_uninitialized_fill_n_u32	4-byte elements
+00419d10	STL	std_vector_u32_Insert_n	growth 1.5x; Model3ds_Parse post-processing
+00419ef0	STL	std_vector_u32_push_back	over std_vector_u32_Insert_n
+0041f270	GLEXT	GLext_Lazy_wglChoosePixelFormatARB	GL extension loader lazy stub: wglGetProcAddress("wglChoosePixelFormatARB"), store to 00453d5c, tail-jump; caller 00430ff0
+0041f2d0	GLEXT	GLext_Lazy_wglCreatePbufferARB	lazy stub, wglGetProcAddress("wglCreatePbufferARB") -> 00453d68; caller 00430ff0
+0041f2f0	GLEXT	GLext_Lazy_wglGetPbufferDCARB	lazy stub, wglGetProcAddress("wglGetPbufferDCARB") -> 00453d6c; caller 00430ff0
+0041f550	GLEXT	GLext_Lazy_wglSwapIntervalEXT	lazy stub, wglGetProcAddress("wglSwapIntervalEXT") -> 00453db8; caller Demo_Init
+0041f7f0	JPEG	Jpeg_H2V2Convert	scan type 4 in Jpeg_Decode switch; two output rows +0xe594/+0xe598, YCbCr tables +0xd590..+0xe194
+0041fa60	JPEG	Jpeg_Idct	8x8 integer IDCT, constants 0x1151/0x187e/0x3b21/0x25a1 (islow); scalar path of Jpeg_TransformRow
+0041ffa0	JPEG	Jpeg_IdctMmx	MMX IDCT (pmulhw, psllw) with dequant multiply; MMX path of Jpeg_TransformRow
+004207b0	JPEG	Jpeg_Emms	EMMS; RET - called from Jpeg_TransformRow after the MMX IDCT
+004207c0	JPEG	Jpeg_FreeAllBlocks	stream vslot +0xc (detach) on +8, then frees block table from +0x160
+00420800	JPEG	Jpeg_Terminate	error code -> +0xe620, free all blocks, longjmp(+0xe628); 22 callers
+00420830	JPEG	Jpeg_Alloc	finds a free slot of 100 in block table +0x160, malloc
+004208e0	JPEG	Jpeg_CreateLookUps	YCbCr->RGB tables (Cr->R, Cb->B, Cr->G, Cb->G) at +0xd590..; caller Jpeg_InitFrame
+00420950	JPEG	Jpeg_TransformRow	per block: Jpeg_Idct or (use_mmx +0xe61d) Jpeg_IdctMmx, then Jpeg_Emms; caller Jpeg_Decode
+00420aa0	JPEG	Jpeg_Rol	32-bit rotate left; used by the two get_bits
+00420ab0	JPEG	Jpeg_LoadNextRow	progressive path: copies coefficient blocks from per-component buffers; caller Jpeg_Decode
+00420d40	JPEG	Jpeg_HuffExtend	sign-extend with table 004488e0; callers AC first, decode_next_row x2
+00420d60	JPEG	Jpeg_H1V1Convert	scan type 1 in Jpeg_Decode switch
+00420fb0	JPEG	Jpeg_H2V1Convert	scan type 2 in Jpeg_Decode switch
+004213c0	JPEG	Jpeg_H1V2Convert	scan type 3 in Jpeg_Decode switch, two output rows
+00421850	JPEG	Jpeg_GrayConvert	scan type 0: copies Y samples 8 at a time
+00421890	JPEG	Jpeg_MakeHuffTable	builds lookup/tree from DHT counts (huff_num/huff_val); caller Jpeg_CheckHuffTables
+00421ac0	JPEG	Jpeg_CheckQuantTables	error 0xffffff22 (-222) if a component's quant table missing; caller Jpeg_InitScan
+00421b10	JPEG	Jpeg_CheckHuffTables	error -223 if DC/AC table missing, then Jpeg_Alloc + Jpeg_MakeHuffTable
+00421c20	JPEG	Jpeg_CalcMcuBlockOrder	max h/v sampling, MCU block order; callers Jpeg_InitScan, Jpeg_InitProgressive
+00421d70	JPEG	Jpeg_InitFrame	scan type from component sampling (errors -225/-226), buffers, Jpeg_CreateLookUps; caller Jpeg_DecodeStart
+00422020	JPEG	Jpeg_PrepInBuffer	stream vslot +4 read into 0x1000 buffer at +0x3d1, error -232 on read failure, saves MM0/MM1
+00422110	JPEG	Jpeg_GetChar	next input byte, refills; returns 0xff/0xd9 pad at EOF
+00422170	JPEG	Jpeg_GetCharPad	as Jpeg_GetChar with padding flag out-param
+004221e0	JPEG	Jpeg_GetOctet	byte with 0xff00 stuffing / marker handling
+00422270	JPEG	Jpeg_GetBits1	bit reader over Jpeg_GetChar (marker-level reads); 9 callers in marker parsing
+00422330	JPEG	Jpeg_GetBits2	bit reader over Jpeg_GetOctet (entropy-coded data)
+004223f0	JPEG	Jpeg_HuffDecode	table lookup on top byte, tree walk via Jpeg_GetBits2(1)
+00422450	JPEG	Jpeg_GetBitsMmx	MMX 64-bit bit buffer refill (pcmpeqb against 0xff pattern 00453e08)
+00422580	JPEG	Jpeg_HuffDecodeMmx	Huffman decode over the MMX bit buffer; caller decode_next_row_mmx
+004226a0	JPEG	Jpeg_DecodeBlockDcRefine	progressive DC refine: one bit OR'd at successive-approx bit +0x104; no direct callers (function pointer)
+00422710	JPEG	Jpeg_DecodeBlockAcFirst	progressive AC first, EOB run +0x330; no direct callers (function pointer)
+00422840	JPEG	Jpeg_DecodeBlockAcRefine	progressive AC refine; no direct callers (function pointer)
+00422a60	JPEG	Jpeg_ReadDhtMarker	marker 0xc4; error -202
+00422be0	JPEG	Jpeg_ReadDqtMarker	marker 0xdb; Jpeg_Alloc(0x80) per table; error -203
+00422d00	JPEG	Jpeg_ReadSofMarker	precision 8 check, height/width 1..0x2000, components; errors -205..
+00422e00	JPEG	Jpeg_ReadSosMarker	component count 1..4, table selectors; error -212
+00422f80	JPEG	Jpeg_ProcessMarkers	next_marker loop; DHT/DQT/DRI handled, returns on SOFn/SOI/EOI/SOS, skips others
+00423150	JPEG	Jpeg_LocateSoiMarker	searches for ff d8 within 0x1ff bytes; error -217
+004231d0	JPEG	Jpeg_LocateSofMarker	SOI, process markers, SOF0/1 baseline, SOF2 progressive (+0xc=1), else error -218
+00423240	JPEG	Jpeg_Init	stores stream +8, use_mmx (+0xe61c/+0xe61d via 00402180), clears state; caller Jpeg_Construct
+004235e0	JPEG	Jpeg_FixInBuffer	pushes bit-buffer bytes back into the input stream before a scan; caller Jpeg_InitScan
+00423700	JPEG	Jpeg_ProcessRestart	scans up to 0x600 bytes for RSTn, resets DC preds and bit buffer
+004238b0	JPEG	Jpeg_DecodeNextRow	baseline Huffman decode of one MCU row (scalar)
+00423b30	JPEG	Jpeg_DecodeNextRowMmx	same with MMX bit buffer (+0x14e8 flag)
+00423df0	JPEG	Jpeg_FindEoi	baseline: re-prime bits, process markers; total bytes counter +0xe668
+00423e30	JPEG	Jpeg_Decode	public: decode(&scanline,&len) - one RGBA scanline (4 bytes/pixel); setjmp; callers Tex_LoadJpeg, maybe_Tex_LoadJpegAlpha
+00423fa0	JPEG	Jpeg_InitScan	process markers to SOS (0xda) or EOI (0 return); read SOS, check tables, Jpeg_FixInBuffer
+00424050	JPEG	Jpeg_DecodeScan	progressive: walks MCUs calling a decode_block function pointer; caller Jpeg_InitProgressive
+004241f0	JPEG	Jpeg_InitProgressive	allocs DC/AC coefficient buffers per component, loops scans via Jpeg_DecodeScan
+00424400	JPEG	Jpeg_DecodeStart	Jpeg_InitFrame then progressive or sequential init (InitScan, error -216 when none)
+00424430	JPEG	Jpeg_Construct	ctor(stream,use_mmx): setjmp(+0xe628), Jpeg_Init, Jpeg_LocateSofMarker; object 0xe66c bytes from Tex_LoadJpeg
+00424480	JPEG	Jpeg_Begin	public begin(): setjmp, Jpeg_DecodeStart once (+0xe624 ready flag); -1 on error
+004244e0	3DS	maybe_Model3dsMaterial_Name	returns this+0x24 (std::string; caller adds 4 for chars); called on a 0x6e4 material from maybe_Mesh_Load3ds before 0041b260 lookup
+004244f0	3DS	maybe_Model3dsMaterial_TextureName	returns this+0x484 (std::string); same call site in maybe_Mesh_Load3ds
+00424500	3DS	Model3dsMaterial_SetShininess	clamps float to [0,1] into +0x6d8; called for chunk 0xa040 in Model3ds_ReadMaterial
+00424550	3DS	Model3dsMaterial_SetTransparency	clamps float to [0,1] into +0x6dc; called for chunk 0xa050 in Model3ds_ReadMaterial
+004245a0	3DS	Model3ds_ReadU16	reads u16 at pos +0x120 from buffer +0x118 (size +0x11c), sets error +0x114
+004245e0	3DS	Model3ds_ReadU8	reads u8 from the in-memory file
+00424620	3DS	Model3ds_ReadFloat	reads f32 from the in-memory file, 0.0 on overrun
+00424660	3DS	Model3ds_ReadString	reads NUL-terminated string up to max-1 (99 for object names)
+00424710	3DS	Model3ds_ReadChunkHeader	u16 id + u32 length -> {id, start, end}; 8+ callers
+004247b0	3DS	Model3ds_ReadColor	seeks to chunk, switch on 0x10/0x13 (float rgb) and 0x11/0x12 (byte rgb); default 0068e5cc; callers light 0042cc10, material 0042d450
+004248f0	3DS	Model3ds_ReadPercent	chunk 0x30 (u16 percent) or 0x31 (float percent)
+00424950	3DS	maybe_Model3ds_ReadTextureMap	sub-chunk walk for a material map block (name/percent); caller material reader 0042d450
+00424c30	3DS	maybe_Model3ds_ReadKeyHeader	u32 frame + u16 flags, skips one float per set flag bit (5 bits); returns frame; caller ReadKeyframerNode
+00424d90	STL	std_vector_E20_Size	vector size, stride 0x14
+00424db0	STL	std_vector_E6_Size	vector size, stride 6 (face triple)
+00424dd0	STL	std_vector_Node3ds_Size	vector size, stride 0x54
+00424df0	STL	std_vector_Camera3ds_Size	vector size, stride 0x48
+00424e10	STL	std_vector_Light3ds_Size	vector size, stride 0x58
+00424e30	STL	std_vector_Mesh3ds_Size	vector size, stride 0xf0
+00424e60	STL	std_vector_Material3ds_Size	vector size, stride 0x6e4
+00424e80	STL	std_vector_E12_Size	vector size, stride 0xc
+00424ea0	STL	std_vector_E52_Size	vector size, stride 0x34
+00424ec0	STL	std_fill_E16	fill 16-byte; callers std_vector_Vec4_Insert_n, 00426810
+00424f00	STL	std_fill_E20	fill 20-byte elements
+00424f40	STL	std_fill_E6	fill 6-byte elements
+00424f70	STL	std_fill_E12	fill 12-byte elements
+00424fb0	STL	std_fill_E8	fill 8-byte; callers std_vector_pair_Insert_n, 00427290
+00424fe0	STL	std_fill_E52	fill 52-byte (0xd dword) elements
+00425010	STL	std_copy_backward_E16	copy_backward 16-byte; callers Vec4/E16 Insert_n
+00425050	STL	std_copy_backward_E20	copy_backward 20-byte
+004250a0	STL	std_copy_backward_E12	copy_backward 12-byte
+004250e0	STL	std_copy_E12	forward copy 12-byte
+00425120	STL	std_copy_E16	forward copy 16-byte
+00425160	STL	std_copy_E20	forward copy 20-byte
+004251b0	MATH	maybe_Vec3_Normalize	out = v / length(v) (unchanged when length 0); callers 3DS post-process 0042df00/0042eea0
+00425240	3DS	maybe_Model3dsMesh_VertexCount	vector at +0x34, 12-byte elements; maybe_Mesh_Load3ds scales each vertex
+00425260	3DS	maybe_Model3dsMesh_MaterialCount	vector at +0xe4 of 4-byte ints; maybe_Mesh_Load3ds
+00425280	3DS	maybe_Model3ds_MeshCount	vector at +0x90, 0xf0-byte meshes (as Model3ds_Parse loop)
+004252b0	3DS	Model3ds_FindChunk	seek to parent start, walk sibling headers until id matches or parent end; used throughout Model3ds_Parse
+00425360	STL	std_copy_E6	forward copy 6-byte
+004253a0	STL	std_copy_backward_E6	copy_backward 6-byte
+004253e0	STL	std_copy_E8	forward copy 8-byte
+00425410	STL	std_copy_backward_E8	copy_backward 8-byte; callers pair Insert_n, 00427290
+00425440	STL	std_copy_E52	forward copy 52-byte
+00425470	STL	std_copy_backward_E52	copy_backward 52-byte
+004254a0	STL	std_copy_backward_E4	memmove copy_backward 4-byte; callers std_vector_u32_Insert_n, 004277a0
+004254d0	STL	std_copy_E4	memmove forward copy 4-byte
+00425500	STL	std_uninitialized_copy_E16	uninit copy 16-byte; 5 callers incl Vec4 Insert_n
+00425540	STL	std_uninitialized_copy_E6	uninit copy 6-byte
+00425580	STL	std_uninitialized_copy_E12	uninit copy 12-byte
+004255c0	STL	std_uninitialized_copy_E52	uninit copy 52-byte
+004255f0	STL	std_uninitialized_fill_n_E20	uninit fill_n 20-byte
+00425640	STL	std_uninitialized_fill_n_E12	uninit fill_n 12-byte
+00425680	STL	std_uninitialized_fill_n_E8	uninit fill_n 8-byte; callers Setup_EnumDisplayModes, pair Insert_n, ComputeNormals
+004256b0	STL	std_uninitialized_fill_n_E6	uninit fill_n 6-byte
+004256f0	STL	std_uninitialized_fill_n_E52	uninit fill_n 52-byte
+00425720	STL	std_uninitialized_copy_E20	uninit copy 20-byte
+00425770	STL	std_uninitialized_copy_E4	uninit copy 4-byte
+004257a0	STL	std_vector_E16_Ucopy	_Ucopy forwarder 16-byte
+004257c0	STL	std_vector_E20_Ucopy	_Ucopy forwarder 20-byte
+004257e0	STL	std_vector_E6_Ucopy	_Ucopy forwarder 6-byte
+00425800	STL	std_vector_E12_Ucopy	_Ucopy forwarder 12-byte
+00425820	STL	std_vector_E8_Ucopy	_Ucopy forwarder 8-byte
+00425840	STL	std_vector_E52_Ucopy	_Ucopy forwarder 52-byte
+00425860	3DS	maybe_Model3dsMesh_Vertex	returns +0x34 base + i*0xc
+00425870	3DS	maybe_Model3dsMesh_MaterialIndex	returns int at +0xe4 base + i*4
+00425890	3DS	maybe_Model3dsObject_Destruct	sets vtable 0044892c, frees name std::string at +4; 8 callers mostly Unwind@
+004258c0	3DS	maybe_Model3ds_Mesh	returns +0x90 base + i*0xf0
+004258e0	3DS	maybe_Model3ds_Material	returns +0xa0 base + i*0x6e4
+00425910	3DS	maybe_Model3ds_FindMaterial	linear search of materials (+0xa0, 0x6e4 stride) comparing std::string name; returns index; caller face-array reader 0042a360
+00425a00	3DS	maybe_Model3ds_FindMesh	linear search of meshes (+0x90, 0xf0 stride) by name; caller keyframer node reader 0042a7b0
+00425b00	STL	std_vector_E20_Ufill	_Ufill forwarder, returns p+n*0x14
+00425b30	STL	std_vector_E12_Ufill	_Ufill forwarder 12-byte
+00425b60	STL	std_vector_E8_Ufill	_Ufill forwarder 8-byte; callers pair Insert_n, 00427290
+00425b90	STL	std_Destroy_range_Camera3ds	virtual dtor each, stride 0x48; Catch@ in 0042b070
+00425bc0	STL	std_Destroy_range_Light3ds	virtual dtor each, stride 0x58; Catch@ in 0042b390
+00425bf0	STL	std_Destroy_range_Mesh3ds	virtual dtor each, stride 0xf0; Catch@ in 0042c390
+00425c20	STL	std_Destroy_range_Material3ds	virtual dtor each, stride 0x6e4; Catch@ in 0042b6c0
+00425c50	STL	std_vector_E6_Ufill	_Ufill forwarder 6-byte
+00425c80	STL	std_vector_E52_Ufill	_Ufill forwarder 52-byte
+00425cc0	STL	std_vector_Camera3ds_Tidy	virtual dtor each 0x48 then free; caller scene dtor
+00425d10	STL	std_vector_Light3ds_Tidy	stride 0x58 dtor + free; callers scene ctor/dtor/clear
+00425d60	STL	std_vector_Mesh3ds_Tidy	stride 0xf0 dtor + free; callers scene ctor/dtor/clear
+00425db0	STL	std_vector_Material3ds_Tidy	stride 0x6e4 dtor + free; callers scene ctor/dtor/clear
+00425e00	STL	std_vector_E8_Erase	erase(first,last) 8-byte; caller 004293c0 resize
+00425e40	STL	std_vector_E52_Erase	erase(first,last) 52-byte; caller 00429430 resize
+00425e90	EH	eh_vector_Camera3ds_Tidy	JMP 00425cc0; callers Unwind@00443989/004439e6
+00425ea0	EH	eh_vector_Light3ds_Tidy	JMP thunk to 00425d10; Unwind@00443994/004439f1
+00425eb0	EH	eh_vector_Mesh3ds_Tidy	JMP thunk to 00425d60; Unwind@0044399f/004439fc
+00425ec0	EH	eh_vector_Material3ds_Tidy	JMP thunk to 00425db0; Unwind@004439ad/00443a0a
+00425ed0	STL	std_vector_Xlen_4	throws length_error "vector<T> too long"; 27 callers (3DS vector _Buy/_Insert_n)
+00425f40	3DS	maybe_Model3dsCamera_CopyConstruct	base vtable 0044892c + name string copy, then vtable 00448938, copies fields; 0x48 bytes
+00425fc0	3DS	maybe_Model3dsObject_DeletingDtor	calls 00425890 then free if flag bit 0; vtable slot, no direct callers
+00425fe0	3DS	maybe_Model3dsLight_CopyConstruct	base vtable 0044892c + name, vtable 00448944; 0x58 bytes
+00426080	3DS	maybe_Model3dsMaterial_CopyConstruct	base vtable 0044892c + name, vtable 00448950; 0x6e4 bytes
+004261b0	STL	std_vector_Tidy_2	free(+4), zero first/last/end (POD vector); callers Catch@ in VecInt ucopy/ufill
+004261e0	3DS	maybe_Model3dsObject_Construct	base ctor: vtable 0044892c, empty std::string name at +4; callers camera/light/mesh/material ctors
+00426260	3DS	maybe_Model3dsMaterial_Construct	object base ctor, vtable 00448950, copies 0x46 dwords of defaults from 00453f90; caller material reader 0042d450
+00426360	3DS	maybe_Model3dsMesh_Tidy	frees the mesh member vectors from +0x34 on; callers mesh dtor 00429050, mesh ctor 00429cd0
+004264e0	3DS	maybe_Model3dsNode_Destruct	frees the three key-track vectors at +0x24/+0x14/+4 of a 0x54-byte keyframer node; Catch/Unwind and node vector ops
+00426540	3DS	maybe_Model3dsScene_Clear	tidies mesh/light/material vectors, +0xac = 2; virtual slot, no direct callers
+00426570	3DS	maybe_Model3dsNode_Clear	frees node track vectors +0x14/+0x24/...; called per node in the 0xb002 loop of Model3ds_Parse
+004265d0	STL	std_vector_E16_Buy	_Buy(n), cap 0xfffffff, Xlen_4
+00426620	STL	std_vector_E20_Buy	_Buy(n), cap 0xccccccc
+00426670	STL	std_vector_E6_Buy	_Buy(n), cap 0x2aaaaaaa
+004266c0	STL	std_vector_E12_Buy	_Buy(n), cap 0x15555555
+00426710	STL	std_vector_E8_Buy	_Buy(n), cap 0x1fffffff
+00426760	STL	std_vector_E52_Buy	_Buy(n), cap 0x4ec4ec4
+004267c0	STL	std_vector_E4_Buy	_Buy(n), cap 0x3fffffff
+00426810	STL	std_vector_E16_Insert_n	16-byte Insert_n (distinct from std_vector_Vec4_Insert_n); caller 00429da0
+00426a70	STL	std_vector_E20_Insert_n	20-byte Insert_n; caller 00429190
+00426d40	STL	std_vector_E6_Insert_n	6-byte Insert_n; caller 00429200
+00426fe0	STL	std_vector_E12_Insert_n	12-byte Insert_n; callers 004292a0, 00429350
+00427290	STL	std_vector_E8_Insert_n	8-byte Insert_n; callers 004293c0, ComputeNormals
+004274e0	STL	std_vector_E52_Insert_n	52-byte Insert_n; caller 00429430
+004277a0	STL	std_vector_E4_Insert_n	4-byte Insert_n, std_fill_u32/memmove; callers 0042a2f0, ComputeNormals
+00427980	STL	std_vector_E16_CopyConstruct	vector copy ctor 16-byte; caller Node CopyConstruct
+00427a40	STL	std_vector_E20_CopyConstruct	vector copy ctor 20-byte; caller Node CopyConstruct
+00427b10	STL	std_vector_E6_CopyConstruct	vector copy ctor 6-byte; caller Mesh CopyConstruct
+00427be0	STL	std_vector_E12_CopyConstruct	vector copy ctor 12-byte; caller Mesh CopyConstruct
+00427cb0	STL	std_vector_E8_CopyConstruct	vector copy ctor 8-byte; caller Mesh CopyConstruct
+00427d70	STL	std_vector_E52_CopyConstruct	vector copy ctor 52-byte; caller Mesh CopyConstruct
+00427e10	STL	std_vector_E4_CopyConstruct	vector<int> copy ctor, Xlen_4 (instantiation A); Mesh CopyConstruct, VecIntA ops
+00427ed0	STL	std_vector_E4B_CopyConstruct	vector<4-byte> copy ctor, Xlen_2 (instantiation B); VecIntB ops
+00427f90	3DS	maybe_Model3dsLight_Assign	operator=: name string + fields +0x20..; callers light copy_backward/fill
+00428010	3DS	maybe_Model3dsMaterial_Assign	operator=: name string + 0x46 dwords from +0x24
+00428120	STL	std_vector_E16_Assign	operator= 16-byte; caller Node Assign
+00428270	STL	std_vector_E20_Assign	operator= 20-byte; caller Node Assign
+004283f0	STL	std_vector_E6_Assign	operator= 6-byte; caller Mesh Assign
+00428560	STL	std_vector_E12_Assign	operator= 12-byte; caller Mesh Assign
+004286e0	STL	std_vector_E8_Assign	operator= 8-byte; caller Mesh Assign
+00428830	STL	std_vector_E52_Assign	operator= 52-byte; caller Mesh Assign
+004289a0	STL	std_vector_E4_Assign	operator= 4-byte (memmove), instantiation A; Mesh Assign
+00428af0	STL	std_vector_E4B_Assign	operator= 4-byte (memmove), instantiation B
+00428c40	STL	std_copy_backward_Camera3ds	stride 0x48, inline name assign_substr; caller 0042b070
+00428cd0	STL	std_copy_backward_Light3ds	calls maybe_Model3dsLight_Assign; caller 0042b390
+00428d10	STL	std_copy_backward_Material3ds	calls maybe_Model3dsMaterial_Assign; caller 0042b6c0
+00428d50	STL	std_copy_VecIntB	forward copy stride 0x10 via 00428af0; caller erase 0042ba60
+00428d90	STL	std_copy_backward_VecIntB	stride 0x10 via 00428af0; caller 0042c6f0
+00428dd0	STL	std_copy_VecIntA	forward copy stride 0x10 via 004289a0; caller erase 0042bab0
+00428e10	STL	std_Destroy_range_VecInt	free each 0x10 vector; 7 callers incl ComputeNormals, both erases
+00428e50	STL	std_copy_backward_VecIntA	stride 0x10 via 004289a0; caller 0042c980
+00428e90	STL	std_uninitialized_copy_Camera3ds	maybe_Model3dsCamera_CopyConstruct per 0x48; caller 0042b070
+00428f20	STL	std_uninitialized_copy_Light3ds	maybe_Model3dsLight_CopyConstruct per 0x58; caller 0042b390
+00428fb0	STL	std_uninitialized_copy_Material3ds	maybe_Model3dsMaterial_CopyConstruct per 0x6e4; caller 0042b6c0
+00429050	3DS	maybe_Model3dsMesh_Destruct	vtable 0044895c, 00426360, frees +0xe4 etc.; callers vector<mesh> ops, TRI_OBJECT reader, Unwind
+00429190	STL	std_vector_E20_Insert	insert(pos,val) -> 00426a70; caller 00429e10
+00429200	STL	std_vector_E6_Resize	resize(n) -> 00426d40/erase; caller maybe_Model3dsMesh_ClearFaces
+004292a0	STL	std_vector_E12_Resize	resize(n) -> 00426fe0; caller maybe_Model3dsMesh_ClearVerts
+00429350	STL	std_vector_E12_Insert	insert(pos,val) -> 00426fe0; caller 00429ea0
+004293c0	STL	std_vector_E8_Resize	resize(n) -> 00427290/00425e00; caller ClearVerts
+00429430	STL	std_vector_E52_Resize	resize(n) -> 004274e0/00425e40; caller ClearFaces
+004294e0	3DS	maybe_Model3dsNode_CopyConstruct	copy-constructs the three key vectors (16/20/16-byte) + fields of a 0x54 node
+00429580	3DS	maybe_Model3dsMesh_CopyConstruct	base vtable 0044892c + name, copies the mesh vectors (6/12/8/52/4-byte); 0xf0 bytes
+004296b0	STL	std_fill_Camera3ds	fill 0x48 with inline assign (assign_substr); caller 0042b070
+00429730	STL	std_fill_Light3ds	fill via maybe_Model3dsLight_Assign; caller 0042b390
+00429760	STL	std_fill_Material3ds	fill via maybe_Model3dsMaterial_Assign; caller 0042b6c0
+00429790	STL	std_fill_VecIntB	fill stride 0x10 via 00428af0; caller 0042c6f0
+004297c0	STL	std_fill_VecIntA	fill stride 0x10 via 004289a0; caller 0042c980
+004297f0	3DS	maybe_Model3dsNode_Assign	operator=: three key vectors (16/20/16-byte) + fields +0x30..
+00429860	3DS	maybe_Model3dsMesh_Assign	operator=: name + mesh vectors at +0x20/+0x30/+0x40/+0x50...
+00429920	STL	std_uninitialized_fill_n_Camera3ds	Camera CopyConstruct per 0x48; callers 0042afd0, 0042b070, 0042be30
+004299b0	STL	std_uninitialized_fill_n_Light3ds	Light CopyConstruct per 0x58
+00429a40	STL	std_uninitialized_fill_n_Material3ds	Material CopyConstruct per 0x6e4
+00429ae0	STL	std_copy_backward_Node3ds	stride 0x54 node assign; caller 0042c080
+00429b70	STL	std_copy_backward_Mesh3ds	calls maybe_Model3dsMesh_Assign; caller 0042c390
+00429bb0	STL	std_uninitialized_copy_VecIntB	00427ed0 per 0x10; caller 0042c6f0
+00429c40	STL	std_uninitialized_copy_VecIntA	00427e10 per 0x10; caller 0042c980
+00429cd0	3DS	maybe_Model3dsMesh_Construct	object base ctor 004261e0 then mesh vtable/fields; caller TRI_OBJECT reader 0042f830
+00429d80	3DS	maybe_Model3dsMesh_DeletingDtor	calls maybe_Model3dsMesh_Destruct then free if flag bit 0; vtable slot
+00429da0	STL	std_vector_E16_push_back	push_back 16-byte key (pos/scale track); caller ReadKeyframerNode
+00429e10	STL	std_vector_E20_push_back	push_back 20-byte key (rotation track); caller ReadKeyframerNode
+00429ea0	STL	std_vector_E12_push_back	push_back 12-byte; caller ComputeNormals
+00429f20	STL	std_vector_VecInt_Destroy	forwarder to 00428e10; callers Catch@0042c86d/c8fc/cafd
+00429f40	STL	std_fill_Node3ds	fill via maybe_Model3dsNode_Assign; caller 0042c080
+00429f70	STL	std_fill_Mesh3ds	fill via maybe_Model3dsMesh_Assign; caller 0042c390
+00429fa0	STL	std_uninitialized_fill_n_VecIntB	00427ed0 per 0x10
+0042a030	STL	std_uninitialized_fill_n_VecIntA	00427e10 per 0x10
+0042a0c0	STL	std_uninitialized_copy_Node3ds	maybe_Model3dsNode_CopyConstruct per 0x54; caller 0042c080
+0042a150	STL	std_uninitialized_copy_Mesh3ds	maybe_Model3dsMesh_CopyConstruct per 0xf0; caller 0042c390
+0042a1f0	3DS	maybe_Model3dsMesh_ClearVerts	resize(0) on the mesh 12-byte and 8-byte vectors; caller TRI_OBJECT reader 0042f830
+0042a290	3DS	maybe_Model3dsMesh_ClearFaces	resize(0) on the mesh 6-byte and 52-byte face vectors; caller face reader 0042a360
+0042a2f0	STL	std_vector_E4_push_back	push_back on mesh +0xe4 material index list -> 004277a0; caller ReadFaceArray
+0042a360	3DS	Model3ds_ReadFaceArray	chunk 0x4120 FACE_ARRAY: faces, then 0x4130 MSH_MAT_GROUP (material by name via 00425910), 0x4150 SMOOTH_GROUP
+0042a7b0	3DS	Model3ds_ReadKeyframerNode	0xb002 node: 0xb010 NODE_HDR (mesh by name 00425a00), 0xb013 PIVOT, 0xb020 POS/0xb021 ROT/0xb022 SCL tracks
+0042afd0	STL	std_vector_Camera3ds_Ufill	_Ufill forwarder -> 00429920
+0042b000	STL	std_vector_Light3ds_Ufill	_Ufill forwarder -> 004299b0
+0042b030	STL	std_vector_Material3ds_Ufill	_Ufill forwarder -> 00429a40
+0042b070	STL	std_vector_Camera3ds_Insert_n	Insert_n stride 0x48, Camera CopyConstruct, operator_new
+0042b390	STL	std_vector_Light3ds_Insert_n	Insert_n stride 0x58 (00428cd0/00428f20)
+0042b6c0	STL	std_vector_Material3ds_Insert_n	Insert_n stride 0x6e4 (00428d10/00428fb0)
+0042ba60	STL	std_vector_VecIntB_Erase	erase(first,last) via 00428d50 + 00428e10; caller 0042dc70
+0042bab0	STL	std_vector_VecIntA_Erase	erase(first,last) via 00428dd0 + 00428e10; caller 0042dd20
+0042bb00	STL	std_uninitialized_fill_n_Node3ds	Node CopyConstruct per 0x54
+0042bb90	STL	std_uninitialized_fill_n_Mesh3ds	Mesh CopyConstruct per 0xf0
+0042bc30	EH	std_vector_VecInt_Tidy	00428e10 destroy + free, zero triple; callers Unwind@00443910/926/940
+0042bc70	STL	std_vector_Camera3ds_Insert	insert(pos,val) -> 0042b070
+0042bce0	STL	std_vector_Light3ds_Insert	insert(pos,val) -> 0042b390
+0042bd50	STL	std_vector_Material3ds_Insert	insert(pos,val) -> 0042b6c0
+0042bdd0	STL	std_vector_VecIntB_Ufill	_Ufill forwarder -> 00429fa0
+0042be00	STL	std_vector_VecIntA_Ufill	_Ufill forwarder -> 0042a030
+0042be30	STL	std_vector_Camera3ds_push_back	push_back; caller Model3ds_ReadCamera
+0042bec0	STL	std_vector_Light3ds_push_back	push_back; caller Model3ds_ReadLight
+0042bf50	STL	std_vector_Material3ds_push_back	push_back; caller Model3ds_ReadMaterial
+0042bfe0	STL	std_vector_Node3ds_Ufill	_Ufill forwarder -> 0042bb00
+0042c020	STL	std_vector_Mesh3ds_Ufill	_Ufill forwarder -> 0042bb90
+0042c050	STL	std_Destroy_range_Node3ds	maybe_Model3dsNode_Destruct per 0x54; Catch@0042c240/c2fa, 0042c080
+0042c080	STL	std_vector_Node3ds_Insert_n	Insert_n stride 0x54, Node CopyConstruct
+0042c390	STL	std_vector_Mesh3ds_Insert_n	Insert_n stride 0xf0 (00429b70/0042a150)
+0042c6f0	STL	std_vector_VecIntB_Insert_n	vector<vector<4-byte>> Insert_n, instantiation B (00427ed0)
+0042c980	STL	std_vector_VecIntA_Insert_n	vector<vector<int>> Insert_n, instantiation A (00427e10)
+0042cc10	3DS	Model3ds_ReadLight	chunk 0x4600 N_DIRECT_LIGHT: position floats, color, 0x4610 DL_SPOTLIGHT, 0x4659/0x465a; light vtable 00448944, pushed via 0042bec0
+0042d000	3DS	Model3ds_ReadCamera	chunk 0x4700 N_CAMERA: position/target floats, 0x4720 CAM_RANGES; camera vtable 00448938, pushed via 0042be30
+0042d450	3DS	Model3ds_ReadMaterial	chunk 0xafff: 0xa000 name, 0xa010/a020/a030 colors, 0xa040/a050 percents, 0xa100, 0xa200/a204/a210/a220/a230/a33a maps; pushed via 0042bf50
+0042db20	STL	std_vector_Node3ds_Insert	insert(pos,val) -> 0042c080
+0042dba0	STL	std_vector_Node3ds_Tidy	Node Destruct per 0x54 + free; caller scene dtor
+0042dbf0	STL	std_vector_Mesh3ds_Insert	insert(pos,val) -> 0042c390
+0042dc70	STL	std_vector_VecIntB_Resize	resize(n) -> 0042ba60/0042c6f0; callers ComputeTangents, ComputeNormals
+0042dd20	STL	std_vector_VecIntA_Resize	resize(n) -> 0042bab0/0042c980; caller ComputeNormals
+0042ddd0	EH	eh_vector_Node3ds_Tidy	JMP 0042dba0; callers Unwind@0044397e/004439db
+0042dde0	STL	std_vector_Node3ds_push_back	push_back 0x54 node; caller Model3ds_Parse
+0042de70	STL	std_vector_Mesh3ds_push_back	push_back 0xf0 mesh; caller Model3ds_ReadTriObject
+0042df00	3DS	maybe_Model3dsMesh_ComputeNormals	face normals (Vec3 normalize) then per-vertex adjacency lists and averaged vertex normals, optional smoothing-group pass (bool arg); called from Model3ds_Parse
+0042eea0	3DS	maybe_Model3dsMesh_ComputeTangents	per-face tangent/binormal from position and UV (+0x74) deltas, 1/(du1*dv2-du2*dv1); called from Model3ds_Parse
+0042f660	3DS	maybe_Model3dsScene_Construct	base ctor, vtable 00448974, zeroes the object/node vectors; caller Model3ds_Construct
+0042f720	3DS	maybe_Model3dsScene_Destruct	vtable 00448974, tidies material/mesh/light/camera/node vectors
+0042f800	3DS	Model3ds_Destruct	vtable 00448980, frees file buffer +0x118 (flag +0x11c), then scene dtor 0042f720
+0042f830	3DS	Model3ds_ReadTriObject	chunk 0x4100 N_TRI_OBJECT: 0x4110 POINT_ARRAY, 0x4120 faces (0042a360), 0x4140 TEX_VERTS, 0x4160 MESH_MATRIX; pushes mesh 0042de70
+00430010	3DS	maybe_Model3dsScene_DeletingDtor	maybe_Model3dsScene_Destruct then free if flag bit 0; vtable slot
+00430030	3DS	Model3ds_DeletingDtor	Model3ds_Destruct then free if flag bit 0; vtable slot
+00430ff0	DEMO	Pbuffer_Create	WGL pbuffer 1024x1024 (32 colour, 24 depth, 8 stencil, 4 samples), never made current; then a state reset ON THE WINDOW'S CONTEXT - disables GL_DEPTH_TEST (which GL_Init enabled), GL_DITHER, blend, fog, lighting, textures - so the starfield draws without depth (docs/subsystems/framework.txt 9). _exit(0) if no pbuffer; caller Demo_Init
+00431c10	DEMO	maybe_Timeline_Construct	fills a table of {start double, end double, id int} (stride 0x18) from .rdata constants; count 0x1f at +0x1d28, current -1 at +0x1d5c; caller Demo_Init
+00432160	DEMO	maybe_Timeline_SectionAt	finds the entry with start <= t < end, sets a changed flag, returns its id; caller Demo_DrawFrame
+00432200	DEMO	maybe_Timeline_ActiveLayers	per-time list of active parts (+0x1d2c.., count +0x1d58) with hard-coded ordering swaps (8/9, 3/4); caller Demo_DrawFrame
+00432610	MATH	maybe_Mat4d_Identity	16 doubles: 1 on the diagonal (004443c8), 0 elsewhere (004443b8)
+004326b0	MATH	maybe_Mat4d_Set	stores 16 doubles; caller Model3ds_Parse (mesh matrix +0xa0)
+004327e0	MATH	maybe_Mat4d_Scale	out = m * scalar, 16 doubles
+00432870	MATH	maybe_Mat4d_Invert3x3	cofactor inverse of the upper 3x3, identity if abs(det) < 004443d8; caller Model3ds_Parse
+004329b0	MATH	maybe_Mat4d_MulVec4	rotates a Vec4 by the upper 3x3 (float result, w=1); caller 00432a30
+00432a30	MATH	maybe_Mat4d_TransformVec4	wrapper over 004329b0 returning an Eryx_Vec4; callers Model3ds_Parse, Vec4_RotateEuler
+00432f47	CRT	_cfltcvt_init	fills _cfltcvt_tab: __cfltcvt, __fassign, __forcdecpt; caller __fpmath
+0043337d	CRT	maybe__CIpow_x87_start	x87 pow path of _CIpow (taken when SSE2 path not chosen); __fload_withFB, __powhlp
+00433542	CRT	maybe__isintTOS	pow helper: frndint compare, CL=0/1/2 for non-integer/odd/even
+004335b5	CRT	_realloc	malloc on NULL, free on size 0, small-block heap ___sbh_*; caller __onexit
+00433c5e	CRT	_NLG_Notify	stores NLG destination/code at 004570f4..004570fc; callers _longjmp, __local_unwind2
+00433d0e	CRT	exception_dtor	std::exception dtor: vtable 00448c14, frees owned what-string
+00433d31	CRT	bad_cast_ctor	exception(const char*) then vtable 00448c34; callers the use_facet functions
+00433d62	CRT	bad_cast_dtor	vtable 00448c34 then exception dtor
+00433d6d	CRT	exception_deleting_dtor	exception_dtor then free if flag&1; vftable slot 00448c14
+00433d89	CRT	bad_cast_deleting_dtor	bad_cast_dtor then free if flag&1
+00433da5	CRT	type_info_dtor	type_info::vftable, frees decorated-name cache
+00433dba	CRT	type_info_deleting_dtor	type_info_dtor then free if flag&1
+0043438a	CRT	_localeconv	returns the lconv pointer 00457154; callers numpunct _Init, _Fput, _Getffld
+00434481	CRT	_fclose	flush, _freebuf 00438c5a, _close, clears FILE; 12 callers incl. Tex_LoadJpeg, Model3ds_LoadFile
+004347aa	EH	eh_vector_destructor_iterator_finally	__finally of `eh vector destructor iterator': __ArrayUnwind if not completed
+0043480c	EH	eh_vector_constructor_iterator_finally	__finally of `eh vector constructor iterator': __ArrayUnwind if not completed
+004353c0	CRT	maybe__CIacos	sub esp,0c; fst; __checkTOS_withFB; core 004353dd; error name 'acos' (0x457160); no callers
+004353dd	CRT	maybe__acos_x87_start	(1+x)(1-x) fsqrt fpatan; __startOneArgErrorHandling code 0xd 'acos'
+00435490	CRT	maybe__CIasin	same shape as _CIacos; core 004354ad; error name 'asin' (0x457170); no callers
+004354ad	CRT	maybe__asin_x87_start	fsqrt fpatan; __startOneArgErrorHandling code 0xe 'asin'
+00435776	CRT	___from_strstr_to_strchr	secondary entry of strchr.asm (strchr proper at 00435770 falls into it, no function there); caller _strstr
+00435c8a	CRT	maybe__has_osfxsr_set	SEH-guarded movapd xmm0,xmm1 probe returning 1; caller ___sse2_available_init
+00435d90	CRT	__CIpow_pentium4	16-aligned frame, ST0/ST1 to stack, calls 00435da9; _CIpow jumps here when SSE2 usable
+00435da9	CRT	__pow_pentium4	SSE2 table-driven pow (movlpd/mulsd/pextrw, tables 00448d60..), ___libm_error_support
+00436a3e	CRT	maybe__ffexpm1	x87 2^frac-1 helper (fabs limit, frndint, f2xm1) inside x87 exp/pow code; Ghidra body starts 004369f0
+00436a81	CRT	maybe__isintTOS_2	second copy of maybe__isintTOS 0x00433542, result in EAX not CL: ST0 not an integer 0, odd 1, even 2 (scale 0x004571d2); no direct callers
+00436be8	CRT	maybe__rttospop	fxch; fstp st0: return TOS, pop the other; x87 libm return stub
+00436bf6	CRT	maybe__rtzeropop	fstp st0; fldz: return 0.0, pop; x87 libm return stub
+00436cc0	CRT	__startTwoArgErrorHandling	stores both args then joins __startOneArgErrorHandling at 00436ce0
+00436d20	CRT	maybe__twoToTOS	2^x via frndint/f2xm1/fscale; caller pow x87 path
+00436d35	CRT	__load_CW	control word: keep RC (0x300), or 0x7f, fldcw
+00436d4c	CRT	__convertTOStoQNaN	tests quiet bit 0x80000: returns 7, else fadd to quiet and returns 1
+00436da8	CRT	__checkTOS_withFB	returns high dword and flags Inf/NaN exponent 0x7ff00000
+00436dbe	CRT	__fast_exit	restore saved CW unless 0x27f, pop edx, ret; the no-error exit beside __math_exit
+00436e09	CRT	__check_range_exit	exponent 0 / 0x7ff checks, fscale rescale, error code 4/8 via one- or two-arg handler (0x1d = pow)
+00437fce	CRT	__CxxRestoreUnhandledExceptionFilter	SetUnhandledExceptionFilter(saved 0068e688); caller doexit
+004380f0	CRT	eh_FrameUnwindToState_finally	__finally of ___FrameUnwindToState: --__ProcessingThrow (0068e694) if > 0
+00438164	CRT	__uncaught_exception	returns __ProcessingThrow != 0; used through thunk by the ostream sentry dtors
+004382b4	CRT	eh_CallCatchBlock_finally	__finally of CallCatchBlock: _FindAndUnlinkFrame, restore curexc globals, destroy exception object
+00438900	CRT	_strcpy	dword-aligned copy; 11 callers in CRT locale/message code
+00438910	CRT	_strcat	dword-aligned append; callers __strcats, __NMSG_WRITE
+00438c46	CRT	_endstdio	__flushall, then _fcloseall if exiting; caller doexit
+00438c5a	CRT	_freebuf	frees a FILE buffer when _IOMYBUF; callers _fclose, _setvbuf
+004390b4	CRT	_output	printf engine; callers _sprintf, _vsprintf; "(null)"
+00439b96	CRT	__seh_longjmp_unwind@4	mov ebp,[jb]; __local_unwind2([jb+0x18],[jb+0x1c]); ret 4 (longjmp.asm)
+0043a4e7	CRT	__pctype_func	returns _pctype pointer 004574f4; callers __Getctype, __Tolower, __Toupper
+0043b06f	CRT	_setenvp	builds environ from the env block; caller entry
+0043b344	CRT	___crtGetEnvironmentStringsA	GetEnvironmentStringsW + WideCharToMultiByte; caller entry
+0043bac5	CRT	_fptrap	_amsg_exit(2) R6002 floating point not loaded; caller _output
+0043bc80	CRT	maybe_fdiv_main_routine	Pentium FDIV-bug safe divide: divisor bit table 00457670, scaled fdivp
+0043c471	CRT	maybe_fdivrp_sti_st	two 80-bit spills then fdiv core; used where _adjust_fdiv (0068e604)==1 instead of fdivrp
+0043cd59	CRT	_fcloseall	closes streams from index 3 up; caller _endstdio
+0043db7f	CRT	___crtGetStringTypeA	GetStringTypeW/A with MultiByteToWideChar; callers __isctype, setSBUpLow
+0043e121	CRT	___crtLCMapStringA	LCMapStringW/A path; callers _tolower, _toupper, __Tolower, __Toupper
+0043ebde	CRT	__set_statfp	raises FP exceptions by flag bits (fistp, overflow, underflow, 1/0, fldpi); after __statfp/__clrfp/__ctrlfp; caller __handle_exc
+0043f677	CRT	___convertcp	fromCP/toCP compare, GetCPInfo both, MultiByteToWideChar path; callers ___crtGetStringTypeA/LCMapStringA
+0043f9a5	STL	std_out_of_range_deleting_dtor	over 0043f9c1
+0043f9c1	STL	std_out_of_range_dtor	vtable 0044d4e8 then logic_error dtor 00401bb0
+0043f9cc	STL	std_String_base_Xran	throws out_of_range("invalid string position")
+0043fa24	STL	std_String_base_Xlen	throws length_error("string too long")
+0043fbcc	STL	std_Locinfo_Getcvt	returns {lc_handle[LC_CTYPE], lc_codepage} (004406a9/004406a3)
+0043fbe0	STL	std_Fac_node_dtor	delete _Facptr(+4)->_Decref(); called from _Fac_tidy loop at 0043fc81 (list head 0068e8ac)
+0043fbf5	STL	std_Deletegloballocale	cdecl(_Locimp**): if (*p) delete (*p)->_Decref(); via tidy_global 0043fc11 registered by __Setgloballocale
+0043fcdc	STL	std_locale_Locimp_dtor	vtable 0044d528, releases each facet
+0043fd9a	STL	std_locale_Locimp_deleting_dtor	over 0043fcdc
+0043ff4b	STL	std_ios_base_Tidy	_Callfns(erase_event), frees iarray/parray
+0043ff8d	STL	std_ios_base_dtor	vtable 0044d538, stdstr refcount 0068e90c, _Tidy, deletes locale; callers Ctx_Destruct, Mesh_LoadObj
+0043ffcd	STL	std_runtime_error_dtor	vtable 0044d540, string _Tidy, exception dtor
+0043fff8	STL	std_runtime_error_deleting_dtor	over 0043ffcd
+00440050	STL	std_ios_base_failure_deleting_dtor	over 0044006c
+0044006c	STL	std_ios_base_failure_dtor	vtable 0044d54c then runtime_error dtor
+0044013d	STL	std_runtime_error_copy_ctor	__EH_prolog, exception copy, runtime_error vftable 0044d540, std_string_copy_ctor of +0xc
+004403b3	STL	maybe___Stold	returns __Stod as long double; shared by do_get_float and do_get_long_double (folded with _Stof)
+004404a8	CRT	__EH_prolog	sets up the C++ EH frame (ExceptionList); 9 callers
+004404c7	CRT	___init_ctype	LC_CTYPE init entry in __lc_category table (00458110); GetCPInfo, malloc, ctype tables
+004406a3	CRT	___lc_codepage_func	returns 0068e884
+004406a9	CRT	___lc_handle_func	returns &0068e86c
+004408b6	CRT	_setlocale_get_all	builds "LC_COLLATE=...;LC_CTYPE=..." in a 0x351 buffer
+00440ad1	CRT	_setlocale_set_cat	__expandlocale, per-category init
+00440d60	CRT	_setlocale	category 0..5, LC_ALL composite; callers _Locinfo ctor/dtor
+00440feb	CRT	___getlocaleinfo	GetLocaleInfo string/number fetch; callers __get_lc_time, 004404c7
+0044149a	CRT	___free_lc_time	frees all 43 string fields of an __lc_time_data; no direct callers
+004416b6	CRT	___free_lconv_num	frees decimal_point/thousands_sep unless the C defaults 00457124/00457128
+0044183c	CRT	___free_lconv_mon	frees monetary fields +0xc/+0x10 unless the C defaults
+00441ac4	CRT	_matherr	default returns 0; callers __87except, ___libm_error_support, __umatherr
+00442400	CRT	___crtGetLocaleInfoW	GetLocaleInfoW with A fallback; caller ___getlocaleinfo
+00442530	CRT	___crtGetLocaleInfoA	GetLocaleInfoA/W path; caller ___getlocaleinfo

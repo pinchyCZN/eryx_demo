@@ -1,0 +1,98 @@
+# PCDEMOS/eryx - what does not belong in the repository
+#
+# Two different reasons live in this file and they are not the same
+# weight. The first block is a LEGAL boundary; the rest is housekeeping.
+
+# ---------------------------------------------------------------------
+# The 2007 release itself. NOT REDISTRIBUTED.
+#
+# CLAUDE.md's legal note: the original executables and their data are
+# not redistributed. Notes and reconstructed source are our own work
+# product and those ARE committed.
+#
+#   reverse/ghidra/      the executables, the release's DLLs and data,
+#                        and the Ghidra project
+#   reverse/extracted/   anything carved out of the originals
+#   reverse/patched/     derived copies of the originals
+#   reverse/captures/    live captures from the running original
+# ---------------------------------------------------------------------
+reverse/ghidra/
+reverse/extracted/
+reverse/patched/
+reverse/captures/
+
+# Release files copied into src/ for a build, once the port exists.
+# THESE ARE THE RELEASE'S FILES, NOT OURS - never put our own work
+# under these folders.
+src/meshes/
+src/textures/
+src/music/
+
+# ---------------------------------------------------------------------
+# The Ghidra project database.
+#
+# Covered by reverse/ghidra/ above; repeated by pattern so a moved
+# project stays ignored. The database is NOT disposable - it holds
+# every name, type and comment this project produces (CLAUDE.md rule
+# 6.4) - it is excluded because it is large and binary.
+# reverse/exports/ is the committed, diffable projection of it.
+# ---------------------------------------------------------------------
+*.gpr
+*.rep/
+*.lock
+*.lock~
+
+# ---------------------------------------------------------------------
+# The MCP server list names one machine's layout. .mcp.json.example is
+# the tracked copy. NO PORT IS PINNED IN EITHER - CLAUDE.md 2.1.
+# ---------------------------------------------------------------------
+.mcp.json
+
+# ---------------------------------------------------------------------
+# Python
+# ---------------------------------------------------------------------
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# ---------------------------------------------------------------------
+# Local tool state and scratch. Rule 14 puts scratch in %TEMP%; these
+# are a backstop for the times that slips.
+# ---------------------------------------------------------------------
+.claude/settings.local.json
+*.png
+*.ppm
+*.bin
+*.dmp
+
+# ---------------------------------------------------------------------
+# Editor and OS droppings
+# ---------------------------------------------------------------------
+*.swp
+*~
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# ---------------------------------------------------------------------
+# C build output. src/ will be tracked; nothing a compiler makes from
+# it is. The .sln and .vcxproj, once they exist, are HAND WRITTEN and
+# tracked.
+#
+# *.obj is also the release's mesh format. Both kinds are untracked, so
+# one pattern serves; a mesh of OUR making would need a ! exception.
+# ---------------------------------------------------------------------
+build/
+out/
+*.obj
+*.exe
+*.pdb
+*.ilk
+*.lib
+*.suo
+*.user
+.vs/
+
+# The journey has a home so it stops leaking into docs/ - rule 10.2.
+notes/

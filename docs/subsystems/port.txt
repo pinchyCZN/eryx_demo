@@ -1,0 +1,656 @@
+PCDEMOS ERYX                                               Analysis Note
+
+
+                                 THE PORT
+
+
+Abstract
+
+   The port is C++98 on OpenGL 3.3 core (Windows) and WebGL 2 (the
+   browser), built as src/eryx/eryx.vcxproj in src/eryx.sln. It
+   transcribes only the code the release reaches (overview.txt 5.5).
+   This note is its shape, its fixed-function layer, its loaders, how to
+   build and run it, and every place it departs from the original.
+
+Table of Contents
+
+   1. Shape
+   2. Building and running
+      2.1. The web build
+   3. The fixed-function layer
+      3.1. Checked against the driver
+      3.2. What a frame costs
+      3.3. The font
+   4. The loaders
+   5. The frame, checked
+   6. Divergences
+   7. Status
+   8. Open questions
+
+1.  Shape
+
+    src/eryx/
+      host/host_win32.cpp    the window, the context, the loop, the clock
+      core/glapi.*           GL 3.3 entry points (Windows) / GLES3 (web)
+      core/gl1.*             the fixed-function layer, section 3
+      core/glut.*            GLUT 3.7's cube and torus, on gl1
+      core/file.*            the one place files are opened; JPEG decode
+      core/jpeg.*            the exe's MMX IDCT and table scaling
+      core/crt.*             the exe's rand and srand
+      demo/framework.*       WinMain's idle pass, GL_Init, Demo_Init,
+                             GL_ResizeScene, Demo_DrawFrame
+      demo/demo.h            Eryx_Vec4, Eryx_Face, Eryx_Ctx, Eryx_Demo
+      demo/ctx.cpp           the context's camera, light, material calls
+      demo/load.cpp          Demo_Load and its loaders, section 4
+      demo/render.cpp        Demo_Render, Demo_DrawScene, Math_Ease
+      demo/loadtest.*        --loadtest, ours
+    src/third_party/jpgd/    jpgd, changed in two marked places
+    src/gl1test/             gl1 against the driver, section 3.1
+
+   The host owns the window, the GL context, the input and the clock,
+   and calls the core once per idle pass (CLAUDE.md rule 20):
+
+    App_Init(width, height, timer, &error)   GL_ResizeScene, GL_Init
+    App_Resize(width, height)                WM_SIZE
+    App_Frame(active, escape) -> keep going  WinMain's idle pass
+    App_Title()                              the window title
+
+   The clock is the original's Timer_Seconds and Timer_Reset -
+   QueryPerformanceCounter deltas summed into a double (framework.txt 5)
+   - in the host, which hands both to the core. Demo_Init resets it
+   after the load; Demo_DrawFrame reads it twice per frame, as the
+   original does.
+
+2.  Building and running
+
+    MSBuild src\eryx.sln /p:Configuration=Release /p:Platform=x86
+
+   builds build/eryx/Release/eryx.exe (Debug alongside). The post-build
+   step copies meshes/*.obj, textures/ and music/*.ogg next to it from
+   EryxRelease, by default reverse/ghidra/, which it only reads, and
+   the font and its licence to fonts/ (section 3.3).
+
+    eryx.exe [--no-multisample] [--size=WxH] [--loadtest=DIR]
+             [--capture=SECONDS,FILE] [--camera[=ortho]]
+
+   with no option opens the original's setup dialog (framework.txt 2,
+   src/eryx/host/eryx.rc): the display modes, Music, Windowed and,
+   ours, Antialiased, ticked by default - unticked is the
+   older-machines build's pixel format. Unticking Windowed disables the
+   list, which then shows the resolution of the monitor the dialog is on
+   and follows it when the dialog is moved to another; Run then opens a
+   borderless window over that monitor at its resolution. Windowed, the
+   list holds that monitor's modes and the window opens 50 pixels into
+   its work area. The process is DPI-aware, so the sizes are real
+   pixels. With any option there is no dialog: a 1024 x 768 window - the
+   original's default, 0x004530d8 / 0x004530dc - with the exe's 4x
+   (else 2x) multisampled pixel format; --no-multisample is the
+   older-machines build.
+
+   The music plays when the Music box is ticked, and always without a
+   dialog; a test run (--capture, --loadtest, --agent) has none.
+   Demo_Init decodes the Ogg whole with stb_vorbis as it loads
+   (core/music.cpp) and starts it just before the timer reset, where
+   the original calls FSOUND_PlaySound, so its position 0 is g_demoTime
+   0; the end at 184.5 s closes it and Esc mutes it, as FMOD's calls
+   do. The output is WinMM's waveOut, fed in chunks of 2,048 frames by
+   a thread (host/music_win32.cpp). With no sound device the demo runs
+   silent, where the original exits.
+
+   Keys, ours: Space pauses and resumes - the clock drops its time
+   while paused, and on resume the music plays on from g_demoTime; '.'
+   steps one 1/60 s frame, pausing first, and repeats as the keyboard
+   does when held; M mutes and unmutes; G held runs the clock five
+   times as fast, the music held meanwhile and played on from
+   g_demoTime after. ] and [ skip to the next and previous stop: the
+   start and the original's own developer start points (g_startPoint,
+   framework.txt 8) inside the demo, 32.2, 74.1 and 130.0 s; [ within a
+   second of a stop goes to the one before. Everything a frame draws
+   follows from the clocks C and T (effects/level.txt 2), so App_Skip
+   replays Demo_Render's two clock lines at 1/60 s a frame from the
+   start, drawing nothing, and the music seeks to the stop. The one
+   thing it does not set is demo->heights behind the cubes' columns,
+   which objects from X - 65 to X - 35 stand on: there they keep what the
+   frames before the skip left for a second or so after. The title says
+   [paused], [muted] and [fast].
+
+   Camera mode, ours (demo/viewer.cpp), for exploring the scene, paused
+   or not, is a camera in the world with no roll: yaw about the world's
+   vertical and pitch short of straight up or down, so the horizon is
+   always level. C or a middle click turns it on, starting from the
+   scene camera of that frame. A left drag looks; fly with W S along
+   the view, A D sideways and level, Q E down and up the vertical - 10
+   units a second, the arrows 2.5, Shift four times faster - on the
+   host's own clock. The wheel zooms, or with Ctrl sets the speed; Z
+   levels the view, a right click goes back to the scene camera, X
+   switches the lens between perspective and the demo's ortho box. The
+   title shows the camera.
+
+   C's camera stays where it is put. Three rigs move with the demo's
+   camera instead, snapped to with a key, each with no offset of the
+   viewer's: 1 follow, the scene camera itself, swinging with the look
+   ahead at 130 - 136 s; 2 chase, the demo's look-ahead at its fullest
+   held all the way - from X - 5, 8.72 up, 10 out, to 128 columns ahead
+   (effects/level.txt 2, P = 128); 3 front, from 40 columns ahead, 12
+   up and 18 out, looking back at X - 20, where the columns come into
+   the drawn strip and the cubes rise. 4 leaves camera mode. In a rig
+   the look is added to the rig's own yaw and pitch - fully relative,
+   so the swing turns it - and the flying goes, along the look as seen,
+   into an offset in the rig's frame: its right, the world's up, its
+   level forward. The view is still made with the world's up, so the
+   horizon never rolls; Z pitches it level whatever the rig's pitch;
+   a right click clears the offset and look, as switching rigs does.
+   gl1 makes the rig each frame from the scene's own gluLookAt, so it is
+   never a frame behind: follow at rest under the ortho lens is the
+   demo's picture [observed, captures at 75 and 134 s, 0 pixels apart].
+   --rig=N with --camera starts in rig N.
+
+   It changes no draw: gl1::SetViewer makes the scene's one gluLookAt
+   the viewer's and its one glOrtho the viewer's lens - every draw of a
+   frame sits under both. The ortho lens is the demo's box narrowed by
+   the zoom; the perspective lens frames what the box frames at the
+   scene camera's focus, from 30 units behind the viewer's eye, since
+   the box also shows what lies behind it. Entering, gl1 takes the
+   frame's own scene camera as the pose. It explores what the demo
+   draws at that moment: the cubes from X - 35 to X + 45 columns and the
+   objects about X +- 65 (effects/level.txt 3, 4); further along is
+   drawn when the scroll gets there. Off, the frame is the demo's
+   exactly, and so is the ortho lens on entry [observed, a capture of
+   each, 0 pixels apart]. --camera and --camera=ortho enter it on the
+   frame a --capture writes.
+
+   Esc ends it at once,
+   as the release does (framework.txt 7); otherwise it ends at 184.5 s
+   of demo time. --size sets the drawing area. --loadtest=DIR loads,
+   writes what Demo_Load made to DIR and exits; tools/loadcheck.py runs
+   it and compares (section 4). --capture steps the clock as the shim's
+   fixed step does and writes the frame at SECONDS (section 5), and
+   beside it FILE.perf: the mean time per frame in App_Frame and to
+   glFinish, and the worst (section 3.2). Under --capture, --loadtest
+   or --agent the window opens with SW_SHOWNA and never takes the
+   focus, --capture ignores Esc, and an error goes to stderr with exit
+   code 1 instead of a message box, so a test run cannot catch keys
+   typed into another window or sit waiting on a dialog - the shim's
+   fixed-step mode does the same for the original
+   (tools/README-agent.txt).
+
+2.1.  The web build
+
+    sh tools/build_web.sh [outdir]          default build/web
+
+   builds the port for the browser with emscripten (emsdk's emcc on the
+   path): eryx.js, eryx.wasm and eryx.data, with the page,
+   src/eryx/host/index.html, beside them. The core and the demo are the
+   Windows build's, compiled as C++98 -pedantic - the one real C++98
+   check, MSVC having none; loadtest.cpp and the music's stb_vorbis
+   decode stay out. The release's meshes, textures and music and the
+   font are preloaded at the paths the Windows build opens, about 5 MB.
+   ERYX_RELEASE names the release folder, by default reverse/ghidra/.
+
+   The host is src/eryx/host/host_web.cpp: a WebGL 2 context, the
+   browser's animation frame as the loop, the Windows host's keys and
+   mouse. The page shows the download, then CLICK TO BEGIN; the click
+   makes the page's AudioContext - a click lets it play - and the next
+   frame shows the loading screen (section 3.3), the one after loads
+   under it, about a second. The browser decodes the music itself
+   (host/music_web.cpp, host/music.js); the clock is held at 0 until it
+   has started, so the music's 0 is g_demoTime's as on Windows. The
+   page's Muted box and volume slider set the music live, and follow M.
+   Its size menu - 1024 x 768, the original's default, 1280 x 800, 1280
+   x 720, 1920 x 1080, the screen's own - and its antialiased box, the
+   exe's multisampling or the older-machines build's none, reload the
+   page with the choice; ?mute=1 starts it muted.
+
+    node tools/webdrive.mjs OUTDIR STEPS
+
+   drives it in a headless Chromium, always muted: the cover clicked,
+   then keys, waits, canvas captures and frame-rate counts (fps:MS). In
+   it the start of the demo runs at the browser's 60 frames a second
+   [observed]. The load's glTexParameteri calls with no texture bound
+   (Tex_SetDefaultLinear, as the original makes them) are WebGL warnings
+   and change nothing.
+
+3.  The fixed-function layer
+
+   gl1:: carries one function per GL 1.x or GLU call the transcription
+   makes, with that call's name, arguments and GL_ enums, and keeps GL
+   1.x's state: the current colour, normal and texture coordinate, the
+   matrix stacks (column-major float, 32 deep), one light, the material,
+   colour material, the enables, the polygon mode. Caps and state a 3.3
+   core context has go to the driver as well. glEnd draws what glBegin
+   collected, with one shader. src/eryx/core/glut.cpp is GLUT 3.7's
+   drawBox and doughnut on gl1 - the code of the release's glut32.dll,
+   whose tables and calls match [verified, its disassembly].
+
+   It covers what the live code calls [verified, every call site of
+   every GL import]:
+
+   +--------------------+--------------------------------------------+
+   | The release uses   | In the layer                               |
+   +====================+============================================+
+   | GL_QUADS, _QUAD_   | triangles; or, under GL_LINE, each         |
+   | STRIP, _TRIANGLE_  | polygon's outline - culled by its          |
+   | STRIP, GL_LINES,   | window-space winding when GL_CULL_FACE is  |
+   | _LINE_STRIP;       | on; GL_LINE_LOOP and GL_POINTS for GLUT's  |
+   | GL_POINTS empty    | wire cube and completeness                 |
+   +--------------------+--------------------------------------------+
+   | GL_FLAT            | every vertex of a primitive takes the      |
+   |                    | provoking vertex's normal and colour (GL   |
+   |                    | 2.1 table 2.12) - with one light at        |
+   |                    | infinity and no specular term they light   |
+   |                    | the same anywhere                          |
+   +--------------------+--------------------------------------------+
+   | GL_LIGHTING,       | GL's per-vertex equation for a light at    |
+   | GL_LIGHT0 (only    | infinity: emission + scene ambient x       |
+   | its position set), | ambient + light ambient x ambient +        |
+   | GL_LIGHT_MODEL_    | max(n . L, 0) x light diffuse x diffuse,   |
+   | AMBIENT            | alpha the diffuse's, clamped; n through    |
+   |                    | the inverse transpose and NOT normalised   |
+   +--------------------+--------------------------------------------+
+   | GL_COLOR_MATERIAL, | the tracked parameter is each vertex's     |
+   | GL_AMBIENT or      | colour; enabling it, and glColorMaterial   |
+   | GL_DIFFUSE         | while it is on, copy the current colour in |
+   +--------------------+--------------------------------------------+
+   | glColor3f with     | kept unclamped; only the lit result is     |
+   | negative values    | clamped, so they subtract as ambient       |
+   +--------------------+--------------------------------------------+
+   | GL_TEXTURE_2D      | GL_MODULATE, the only environment set      |
+   +--------------------+--------------------------------------------+
+   | glPushAttrib       | GL_ALL_ATTRIB_BITS and GL_LIST_BIT, the    |
+   |                    | two masks pushed                           |
+   +--------------------+--------------------------------------------+
+   | glGenLists,        | lists that record glBegin, glVertex3f,     |
+   | glCallList,        | glEnd and glTranslatef - what the font's   |
+   | glListBase         | lists hold (section 3.3); glListBase kept  |
+   |                    | and, as in GL, not applied by glCallList   |
+   +--------------------+--------------------------------------------+
+   | glHint(GL_PERSPEC- | a no-op: a 3.3 rasteriser is always        |
+   | TIVE_CORRECTION_   | perspective-correct                        |
+   | HINT, GL_NICEST)   |                                            |
+   +--------------------+--------------------------------------------+
+
+   GL leaves the split of a quad to the implementation. The layer
+   splits as the driver does: every quad and polygon as a fan from its
+   first vertex, a quad strip's quad taken as 2i, 2i+1, 2i+3, 2i+2
+   [observed, gl1test]. It matters: Demo_DrawScene's background quad
+   gives each vertex the previous call's texture coordinate, so its
+   mapping is not planar and the other diagonal draws it differently.
+
+   glEnd does not draw at once: consecutive primitives whose lighting,
+   material and texture state are the same go out as one draw, each
+   vertex carrying the index of its matrices in a uniform array of 32,
+   so the transform is the GPU's own as before; a change of driver state
+   flushes first, as does the end of the frame (gl1::Submit). Only a
+   change flushes: a state call that sets what the driver holds already
+   does nothing, glEnable and glDisable of what only the shader reads -
+   GL_LIGHTING, GL_LIGHT0, GL_COLOR_MATERIAL, GL_TEXTURE_2D - go into
+   each batch's key and flush nothing, and glPopAttrib sends the driver
+   only what differs. The key leaves out what the shader does not read -
+   the material colours colour material tracks, the light without
+   GL_LIGHTING - so a new glColor does not split a draw. glEnd keeps its
+   working lists from call to call rather than making them each time. It
+   changes no pixel of gl1test.
+
+   Retained shapes: glutSolidCube, glutWireCube, glutSolidTorus and
+   Mesh_Draw bracket their glBegin calls with gl1::RetainedBegin and
+   RetainedEnd the first time, and gl1 keeps what glEnd made of them -
+   the triangles or lines, flat shading's copies made - in the shape's
+   own coordinates, on the GPU, keyed by the shape, its parameters and
+   the shade model. From then on gl1::RetainedDraw draws it as an
+   instance: this draw's projection times modelview, normal matrix and
+   current colour, consecutive instances of one shape and key as one
+   glDrawArraysInstanced, by a second program built from the same shader
+   source with those three per instance - the same arithmetic. It also
+   leaves the current normal as the shape's calls would have. A
+   recording is kept only if the shape is the same every time: no
+   matrix change and no texture inside, every vertex in the colour
+   current at its start, one key throughout; the polygon mode is part
+   of its key.
+
+   Polygons outlined under GL_LINE - the wire pass's Mesh_Draw - are
+   culled by glEnd on their window-space winding under the frame's
+   matrices. A recording of them keeps every polygon's edges, each line
+   vertex carrying its polygon's corners (up to four; a triangle repeats
+   its last), and with GL_CULL_FACE on the shader does what glEnd does:
+   the corners through the instance's matrix, divided by w, the signed
+   area summed, and a polygon whose area is not positive sends its
+   edges beyond the far plane, clipped. glEnd sums in double and the
+   shader in float, so only a polygon seen almost exactly edge-on could
+   be judged otherwise. The frames are the same [observed, framecheck at
+   10, 75, 140, 175 and 184 s: the same pixels and calls as without].
+
+3.1.  Checked against the driver
+
+   src/gl1test/ draws each of its cases twice at 256 x 256 - by the
+   driver in a legacy context, with glu32 and the release's glut32.dll,
+   and by gl1 and glut.cpp in a 3.3 core context - and compares the
+   pixels:
+
+    build/gl1test/Release/gl1test.exe [OUTDIR]
+
+   [observed, this machine's driver]:
+
+   +--------------+-------------------------------------+-------------+
+   | Case         | What                                | Differ by   |
+   |              |                                     | more than 2 |
+   +==============+=====================================+=============+
+   | lit_cubes    | flat, lit, negative colour-material | 0 (exact)   |
+   |              | ambient, a stretched cube           |             |
+   +--------------+-------------------------------------+-------------+
+   | line_quads   | GL_LINE, flat, culled, additive     | 0 (exact)   |
+   +--------------+-------------------------------------+-------------+
+   | background   | Demo_DrawScene's textured quad      | 0 (exact)   |
+   +--------------+-------------------------------------+-------------+
+   | attrib       | glPushAttrib(GL_ALL_ATTRIB_BITS)    | 0 (exact)   |
+   +--------------+-------------------------------------+-------------+
+   | strips,      | smooth quad and triangle strips,    | 0 (within   |
+   | smooth_quads | smooth quads, lit and unlit         | 2)          |
+   +--------------+-------------------------------------+-------------+
+   | lines        | wire cube, lines at 1.5, points     | 9: points   |
+   +--------------+-------------------------------------+-------------+
+   | torus        | glutSolidTorus, smooth, lit         | 62 of 65536 |
+   +--------------+-------------------------------------+-------------+
+
+   The points differ by a pixel's placement; the release draws none -
+   its one glBegin(GL_POINTS) has no vertex. The torus is section 7.
+
+3.2.  What a frame costs
+
+   --capture=S,FILE --profile writes FILE.frames: a line per frame with
+   g_demoTime, App_Frame's start and end on QueryPerformanceCounter,
+   gl1's counts - vertices given, glEnd calls, vertices drawn, draws and
+   what flushed each - and milliseconds in glEnd, in its flushes, in
+   Map_DrawCubes, in Map_DrawObjects and in each object id
+   (src/eryx/core/profile.h). It costs about 4 percent of a frame.
+   tools/sampler.py runs the same capture and samples the main thread's
+   stack every millisecond or two through dbghelp and the build's PDB,
+   and reports by function over any g_demoTime window; it slows the run
+   several times over, so its shares count, not its milliseconds.
+
+   The Release build, 1024 x 768, 4x multisampling, all 25 objects, the
+   frame log alone: before the retained shapes, with the fill and line
+   shapes retained (1), and with the wire pass's outlines too (2);
+   vertices counting only those given to glVertex3f [observed]:
+
+   +-----------+-------------------+-------------------------+---------------------+----------+
+   | g_demoTime| ms a frame        | vertices given          | glEnd calls         | drawn    |
+   | (s)       | before, 1, 2      | before, 1, 2            | before, 1, 2        |          |
+   +===========+===================+=========================+=====================+==========+
+   | 0 - 10    | 6.3, 5.8, 6.6     | 22,924, 20,012, 19,819  | 646, 12, 11         | 38,804   |
+   +-----------+-------------------+-------------------------+---------------------+----------+
+   | 10 - 40   | 13.4, 8.1, 7.6    | 70,453, 34,809, 28,542  | 7,007, 218, 42      | 130,783  |
+   +-----------+-------------------+-------------------------+---------------------+----------+
+   | 40 - 75   | 17.9, 8.9, 8.2    | 96,508, 28,573, 17,996  | 12,972, 452, 315    | 183,835  |
+   +-----------+-------------------+-------------------------+---------------------+----------+
+   | 75 - 130  | 23.7, 12.6, 9.8   | 175,836, 63,843, 21,030 | 7,908, 670, 615     | 312,110  |
+   +-----------+-------------------+-------------------------+---------------------+----------+
+   | 130 - 145 | 24.7, 15.7, 15.8  | 145,195, 70,882, 51,707 | 11,848, 1,742, 1,690| 276,954  |
+   +-----------+-------------------+-------------------------+---------------------+----------+
+   | 145 - 175 | 23.3, 14.1, 13.8  | 128,591, 60,270, 48,377 | 13,955, 1,891, 1,856| 242,459  |
+   +-----------+-------------------+-------------------------+---------------------+----------+
+   | 175 - 184 | 10.9, 8.8, 8.7    | 55,904, 42,153, 41,006  | 3,535, 413, 412     | 103,069  |
+   +-----------+-------------------+-------------------------+---------------------+----------+
+   | all       | 19.4, 11.1, 10.1  |                         |                     |          |
+   +-----------+-------------------+-------------------------+---------------------+----------+
+
+   With the flushes on change only and glEnd's lists kept (section 3),
+   the whole run is 8.9 ms a frame; 75 - 130 s 8.4, 130 - 145 s 13.0,
+   145 - 175 s 11.8 [observed].
+
+   Recorded as each first appears, the shapes cost 14 frames of the run
+   their recordings, Obj_DrawXeria's ten at 69.58 s a 21 ms frame.
+   Retained_Prepare records them all after the load instead - every
+   object of every mesh and the three GLUT shapes the draws make, flat
+   and smooth, filled and outlined - and gl1::RetainedWarm draws each
+   once with colour and depth writes off and waits, so the driver has
+   its programs and vertex layouts ready before the first frame. No
+   frame records [observed, the frame log's records: 0]; the 69.58 s
+   frame is 7.4 ms, the worst to 75 s 11 ms; the whole start, from
+   launch to a first frame without music, is 0.36 s [observed].
+
+   The cube field takes about 4 ms a frame with them, from 4 to 11.6:
+   what is left is Map_DrawCubes' own arithmetic for every cell.
+
+   The GPU adds about 1 ms: the frame is CPU-bound. Over 130 - 145 s
+   the sampler puts the time here [observed], as shares of the frame on
+   the stack:
+
+   o gl1::End 54 percent: its flushes - glBufferData of every vertex,
+     52 bytes each, some 14 MB a frame, and the draw - 26, in the
+     driver nearly all; batch_add, copying each glEnd's vertices into the
+     batch and its matrices into the uniform array, 23.5; splitting
+     primitives into triangles 15.
+   o The cube field's GLUT cubes 25 (glutSolidCube 13.6, glutWireCube
+     11.3); static meshes through Mesh_Draw 18; the spline tubes 14; the
+     Dome 7.5.
+   o By where the CPU was: the driver 20, the heap - the vectors End
+     makes and grows every call - most of ntdll's 19 and operator new's
+     7, copying vertices into vectors 10.6, building index lists 9, and
+     the demo's own sin, sqrt, pow and cos 15.
+
+   Most of the vertices are static: the GLUT cubes and the meshes
+   Mesh_Draw draws untouched are the same vertices under a new matrix
+   every frame. Retained geometry - uploaded once, drawn by matrix,
+   the cubes instanced - removes their per-vertex calls, copies and
+   upload (section 8). The tubes, the Dome, the build-ups and the other
+   moving meshes compute their vertices every frame on the CPU and keep
+   going through glBegin.
+
+3.3.  The font
+
+   The 3D numbers are wglUseFontOutlinesA's lists of Courier New Bold
+   (effects/level.txt 4.1). The port draws them in Liberation Mono Bold
+   instead, a free font with Courier New's metrics - the same cell
+   height (winAscent 1705 + winDescent 615 = 2320 units), the same
+   advance (1229) - so nothing but the letters' shapes changes. It is
+   src/third_party/liberation_mono/ (GPL 2 with the font exception, its
+   licence beside it), copied to fonts/ beside the exe by the build and
+   read there, a file of its own.
+
+   The core's Font_BuildOutlines reads it with stb_truetype
+   (src/third_party/stb_truetype/, public domain) and makes the lists as
+   wglUseFontOutlinesA made them (src/eryx/core/outline.cpp): each point
+   scaled by the cell height onto a 2048 grid, as the original's lists
+   are - which makes the advance 1229 x 2048 / 2320 = 1085 / 2048 =
+   0.52978515625, the original's gmfCellIncX to the bit, so
+   Font_TextWidth, and the arrows it places, are the original's; each
+   curve a single line to its end, as the original's deviation of 100
+   made it; a contour inside an odd number of others a hole, joined to
+   its outer contour by a bridge from its rightmost vertex, and the face
+   ear-clipped; the face at z 0 and reversed at -0.1, a quad facing out
+   on every edge between. The core makes its 256 lists with gl1's
+   glGenLists, base 1 as in the original, last in App_Init as the
+   original builds them last in GL_CreateWindow, and Font_Print calls
+   them as the original does. The 75 s frame differs from the
+   original's in the numbers' letters, and only there (section 5).
+
+   The loading screen (Font_DrawLoading) is the same font: the host
+   draws it as soon as the window has a context, before App_Init loads
+   anything - black, "LOADING" in white in the middle, a twelfth of the
+   window's height per cell, its curves eight lines each - and shows it
+   while the load runs. The window's class brush is black, so nothing
+   white shows before it. --capture-loading=FILE writes it and exits.
+
+4.  The loaders
+
+   Demo_Load's live half, in its order: the 19 meshes through
+   Mesh_LoadObj (formats/obj.txt 2), the three JPEGs through
+   Tex_LoadJpeg into texture ids 10 (blob41b), 12 (stars) and 11
+   (gradient13), map2.bmp through Bmp_LoadRgb into the two copies with
+   the coloured pixels of one rewritten (formats/map2.txt 2), the random
+   table, the cube heights zeroed, and C set to -5.0.
+
+   The JPEG decoder is jpgd with the exe's MMX IDCT and quantisation
+   scaling put back (src/eryx/core/jpeg.cpp, the two MODIFIED places in
+   jpgd.cpp). The exe's Jpeg_IdctMmx is that IDCT: its 526 MMX
+   instructions, register for register, and its constant tables match
+   the code jpeg.cpp transcribes [verified, an instruction comparison];
+   Jpeg_ReadDqtMarker's scaling matches instruction for instruction.
+
+   Mesh_LoadObj's iostream reads become a small token reader over the
+   whole file - operator>> skipping white space, an int as strtol, a
+   float as strtod rounded to float, which is MSVC 7.1's _Stof.
+
+   tools/loadcheck.py holds all of it against the running original
+   [observed: every item byte-identical]:
+
+   +----------------------+------------------------------------------+
+   | Item                 | Read from the original                   |
+   +======================+==========================================+
+   | textures 10, 11, 12  | TEXDUMP of g_ctx.textures[id], RGBA      |
+   +----------------------+------------------------------------------+
+   | map2.bmp, both       | demo+0x10, demo+0x14, 60,000 bytes each  |
+   +----------------------+------------------------------------------+
+   | the random table     | demo+0x8, the first and last 64 KB of    |
+   |                      | the port's 2,000,000 doubles             |
+   +----------------------+------------------------------------------+
+   | the 19 meshes        | demo+0x1573c on: every object's faces    |
+   +----------------------+------------------------------------------+
+
+5.  The frame, checked
+
+   Demo_Render, Demo_DrawScene, Map_DrawCubes, Map_DrawObjects,
+   Obj_DrawById, Mesh_Draw, Mesh_DrawBuildUp, the spline and its tube
+   (demo/spline.cpp), all 25 object draws (demo/objects.cpp) and the
+   outline font (demo/font.cpp, section 3.3) are ported.
+
+    py -3.10 tools/framecheck.py SECONDS ... [--skip F ...] [--calls]
+
+   from PowerShell runs the original under the shim - with the
+   functions --skip names patched to return at once, each found in the
+   maps and given its own RET - and compares it with the port's at
+   the same clock: the port's 1024 x 768 cut to the original's 1018 x
+   739 bottom-left corner (framework.txt 3). --calls also compares every
+   Obj_DrawById call on that frame [observed]:
+
+   +---------+-----------------------------+--------------+------------+
+   | Seconds | What the frame tests        | Differ by    | Object     |
+   |         |                             | more than 2  | draws      |
+   +=========+=============================+==============+============+
+   | 10      | the opening camera; cubes   | 6 of 752,302 | 24, all    |
+   |         | rising; the eryx ship       |              | equal      |
+   +---------+-----------------------------+--------------+------------+
+   | 40      | the torus row, the gates,   | 12           | 72, all    |
+   |         | the lights                  |              | equal      |
+   +---------+-----------------------------+--------------+------------+
+   | 75      | the scroll; the field; the  | 181: the     | 72, all    |
+   |         | 3D numbers                  | numbers'     | equal      |
+   |         |                             | letters      |            |
+   +---------+-----------------------------+--------------+------------+
+   | 140     | the look ahead, the zoom's  | 97           | 93, all    |
+   |         | dip, cubes falling, tubes   |              | equal      |
+   +---------+-----------------------------+--------------+------------+
+   | 175     | C 16 percent faster, the    | 17           | 27, all    |
+   |         | zoom in, the portal         |              | equal      |
+   +---------+-----------------------------+--------------+------------+
+   | 182     | the lightning               | 11           | 6, all     |
+   |         |                             |              | equal      |
+   +---------+-----------------------------+--------------+------------+
+   | 184     | the lightning at its full   | 1            | 6, all     |
+   |         | length                      |              | equal      |
+   +---------+-----------------------------+--------------+------------+
+
+   The calls are equal in number, order, id, cell, pass flags and phase
+   (to 1e-9). The pixels that differ are single pixels on the edges of
+   the 1.5-wide wire lines under 4x multisampling, where the two paths
+   cover a pixel differently. Without any cubes or objects the frames
+   agree to 1 (the starfield, the strictest test of the camera: its
+   texture is minified about fifty times).
+
+   Under the layer's batching (section 3) a 75 s capture - 4,500 frames
+   - takes well under a minute.
+
+6.  Divergences
+
+   +-------------------------------+---------------------------------+
+   | The port                      | Why                             |
+   +===============================+=================================+
+   | sizes the window frame with   | the original's AdjustWindowRect |
+   | WS_CAPTION; the client is     | leaves the caption out, so its  |
+   | exactly 1024 x 768 and shows  | client is smaller (1018 x 739   |
+   | the whole viewport            | [observed]) and crops the       |
+   |                               | 1024 x 768 viewport             |
+   |                               | (framework.txt 3)               |
+   +-------------------------------+---------------------------------+
+   | falls back to a format        | the exe fails instead; the      |
+   | without multisampling         | older-machines build is that    |
+   |                               | format                          |
+   +-------------------------------+---------------------------------+
+   | quits on the first Esc frame  | the original draws a black      |
+   | without drawing the overlay   | overlay on that frame and quits |
+   |                               | before swapping it              |
+   +-------------------------------+---------------------------------+
+   | leaves out the mouse, wheel,  | they feed nothing               |
+   | arrow keys, the clipboard     | (framework.txt 4, 7)            |
+   | copy, the FMOD levels and     |                                 |
+   | FFT, the schedule, the FPS    |                                 |
+   | log, cgGLSetOptimalOptions    |                                 |
+   +-------------------------------+---------------------------------+
+   | leaves out Demo_Load's grid,  | nothing reads them              |
+   | ripple, render targets,       | (overview.txt 5.5)              |
+   | projected texture and Cg      |                                 |
+   +-------------------------------+---------------------------------+
+   | leaves out Demo_Render's      | the second camera overwrites    |
+   | mouse camera, its copies into | the first; nothing reads the    |
+   | demo+0xa30, savedCam and      | rest (structs/ctx.txt 4)        |
+   | g_input, the frame count, the |                                 |
+   | grid cell, maybe_targetSize,  |                                 |
+   | xform.scale and Cg            |                                 |
+   +-------------------------------+---------------------------------+
+   | keeps 2,000,000 random        | the draws index at most cell    |
+   | doubles, not 6,000,000        | 19,999 x 100 + 99; the same     |
+   |                               | prefix of the same sequence     |
+   +-------------------------------+---------------------------------+
+   | reads map2.bmp once and       | the same bytes                  |
+   | copies it                     |                                 |
+   +-------------------------------+---------------------------------+
+   | uploads GL_RGB8 for internal  | a core context refuses 3        |
+   | format 3                      |                                 |
+   +-------------------------------+---------------------------------+
+   | does not swap buffers during  | the original's Ctx_Progress     |
+   | the load                      | presents an unpainted back      |
+   |                               | buffer                          |
+   +-------------------------------+---------------------------------+
+   | stops with a message when a   | the original spins forever on a |
+   | mesh is missing               | missing .obj and exits on a     |
+   |                               | missing JPEG                    |
+   +-------------------------------+---------------------------------+
+   | a 3.3 core context            | CLAUDE.md, the user's decisions |
+   +-------------------------------+---------------------------------+
+   | an Antialiased box in the     | the two builds' one difference  |
+   | setup dialog, its second row  | as a choice in one exe          |
+   | moving the buttons down       | (overview.txt 3)                |
+   +-------------------------------+---------------------------------+
+   | shows the dialog when the     | options are for test runs,      |
+   | command line has no option,   | which must not stop on a dialog |
+   | not on g_showSetupDialog      |                                 |
+   +-------------------------------+---------------------------------+
+   | fullscreen is a borderless    | the original's display mode     |
+   | window over the dialog's      | change moves every other window |
+   | monitor at its resolution,    | (framework.txt 2); the list     |
+   | the list showing only that;   | holds that monitor's modes, not |
+   | the list follows the monitor  | the primary's                   |
+   | the dialog is moved to        |                                 |
+   +-------------------------------+---------------------------------+
+
+7.  Status
+
+   The window, the context, the loop, the clock, GL_Init's state,
+   GL_ResizeScene, the live halves of Demo_Init, Demo_DrawFrame and
+   Demo_Render, Demo_Load, Demo_DrawScene and the map's two draws run:
+   the port shows the starfield and the cube field under the original's
+   camera, and all 25 objects, ends at 184.5 s and on Esc [observed].
+
+8.  Open questions
+
+   o The line-edge pixels: single pixels on 1.5-wide lines under
+     multisampling that the driver's path and the layer cover
+     differently - a rasterisation difference, not yet located.
+   o The torus: 62 of gl1test's 65,536 pixels differ by more than 2 -
+     faint along triangle edges, three specks on the silhouette. The
+     split is the driver's; the cause is not found.
+   o Lines 1.5 wide in the browser, which has only 1.
+   o The music in the browser: an output for core/music.h's calls, and
+     the file's name - the release spells it "aMUSiC", the exe
+     "aMUSIC", which only a case-blind filesystem forgives.
+   o The agent pipe in the port's Debug build.
